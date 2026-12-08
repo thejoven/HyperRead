@@ -1,5 +1,5 @@
 import type {
-  PluginManifest, PluginRecord, PluginState,
+  PluginRecord, PluginState,
   RegisteredStatusBarItem, RegisteredToolbarButton, RegisteredViewType, RegisteredCommand,
   RegisteredDocumentAction,
   RegisteredSidebarPanel, RegisteredSettingsPanel, FileData, PluginEvent

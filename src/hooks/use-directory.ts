@@ -111,7 +111,7 @@ export function useDirectory(): UseDirectoryReturn {
     } finally {
       setLoading(false)
     }
-  }, [isEnhancedDragMode, t])
+  }, [t])
 
   const handleRefresh = useCallback(async (
     fileContentCache: Map<string, string>,

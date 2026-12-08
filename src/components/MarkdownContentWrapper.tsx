@@ -36,7 +36,7 @@ function MarkdownContentWrapper({
   const visibleActions = useMemo(() => {
     // 拖拽进来的文档不显示编辑按钮
     if (fileData.isDragged) return []
-    const fileType = fileData.fileType.toLowerCase()
+    const fileType = (fileData.fileType ?? 'markdown').toLowerCase()
     return documentActions.filter(action =>
       action.fileTypes.map(type => type.toLowerCase()).includes(fileType)
     )
@@ -85,17 +85,4 @@ function MarkdownContentWrapper({
   )
 }
 
-// 使用严格比较函数，只在必要属性变化时重新渲染
-export default memo(MarkdownContentWrapper, (prevProps, nextProps) => {
-  return (
-    prevProps.fileData.fileType === nextProps.fileData.fileType &&
-    prevProps.fileData.isDragged === nextProps.fileData.isDragged &&
-    prevProps.content === nextProps.content &&
-    prevProps.filePath === nextProps.filePath &&
-    prevProps.fontSize === nextProps.fontSize &&
-    prevProps.searchQuery === nextProps.searchQuery &&
-    prevProps.searchOptions?.caseSensitive === nextProps.searchOptions?.caseSensitive &&
-    prevProps.searchOptions?.useRegex === nextProps.searchOptions?.useRegex &&
-    prevProps.searchOptions?.wholeWord === nextProps.searchOptions?.wholeWord
-  )
-})
+export default memo(MarkdownContentWrapper)

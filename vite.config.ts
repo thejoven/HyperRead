@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
-import { copyFileSync, existsSync, mkdirSync } from 'fs'
+import { copyFileSync, existsSync } from 'fs'
 
 export default defineConfig({
   plugins: [
@@ -19,27 +19,6 @@ export default defineConfig({
             console.log('Logo copied from logo directory to dist root')
           } catch (error) {
             console.warn('Failed to copy logo:', error)
-          }
-        }
-      }
-    },
-    // Plugin to copy PDF.js worker file
-    {
-      name: 'copy-pdf-worker',
-      writeBundle() {
-        const workerSource = path.resolve(__dirname, 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs')
-        const distDir = path.resolve(__dirname, 'dist')
-        const distWorker = path.resolve(distDir, 'pdf.worker.min.mjs')
-
-        if (existsSync(workerSource)) {
-          try {
-            if (!existsSync(distDir)) {
-              mkdirSync(distDir, { recursive: true })
-            }
-            copyFileSync(workerSource, distWorker)
-            console.log('PDF worker copied to dist root')
-          } catch (error) {
-            console.warn('Failed to copy PDF worker:', error)
           }
         }
       }
@@ -68,12 +47,7 @@ export default defineConfig({
       external: ['electron'],
       output: {
         manualChunks: {
-          // 分离大型依赖
-          'beautiful-mermaid': ['beautiful-mermaid'],
-          'mermaid': ['mermaid'],
-          'highlight': ['highlight.js'],
-          'pdfjs': ['pdfjs-dist'],
-          'epub': ['epubjs'],
+          // 让 Mermaid、EPUB 保留在各自的懒加载路径中，避免入口预加载大型库。
           'react-vendor': ['react', 'react-dom'],
           'markdown': ['react-markdown', 'remark-gfm', 'rehype-highlight', 'rehype-raw'],
         },

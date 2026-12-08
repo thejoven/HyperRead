@@ -210,7 +210,7 @@ export default function ShortcutSettings() {
         } else {
           toast.error(t('shortcuts.messages.importFailed'))
         }
-      } catch (error) {
+      } catch {
         toast.error(t('shortcuts.messages.importFailed'))
       }
     }

@@ -356,10 +356,6 @@ async function readMarkdownTitle(filePath) {
   }
 }
 
-function isScannableDocumentPath(filePath) {
-  return SCANNABLE_DOCUMENT_EXTENSIONS.has(path.extname(filePath).toLowerCase())
-}
-
 function isOpenableDocumentPath(filePath) {
   return OPENABLE_DOCUMENT_EXTENSIONS.has(path.extname(filePath).toLowerCase())
 }
@@ -713,14 +709,10 @@ function createWindow() {
         if (stat.isDirectory()) {
           console.log('Main: directory detected via URL:', filePath)
           const files = await scanDirectory(filePath)
-          mainWindow.webContents.executeJavaScript(`
-            if (window.electronAPI?.handleDirectoryContent) {
-              window.electronAPI.handleDirectoryContent({
-                files: ${JSON.stringify(files)},
-                rootPath: ${JSON.stringify(filePath)}
-              })
-            }
-          `)
+          mainWindow.webContents.send('directory-scanned', {
+            files,
+            rootPath: filePath
+          })
         } else if (isOpenableDocumentPath(filePath)) {
           console.log('Main: document file detected via URL:', filePath)
           const ext = path.extname(filePath).toLowerCase()
@@ -733,18 +725,14 @@ function createWindow() {
           } else if (fileType !== 'pdf') {
             content = await fs.promises.readFile(filePath, 'utf-8')
           }
-          mainWindow.webContents.executeJavaScript(`
-            if (window.electronAPI?.handleFileContent) {
-              window.electronAPI.handleFileContent({
-                content: ${JSON.stringify(content)},
-                fileName: ${JSON.stringify(fileName)},
-                originalName: ${JSON.stringify(path.basename(filePath))},
-                filePath: ${JSON.stringify(filePath)},
-                fileType: ${JSON.stringify(fileType)},
-                isDirectory: false
-              })
-            }
-          `)
+          mainWindow.webContents.send('file-content-loaded', {
+            content,
+            fileName,
+            originalName: path.basename(filePath),
+            filePath,
+            fileType,
+            isDirectory: false
+          })
         }
       } catch (error) {
         console.log('Main: error processing dragged path:', error.message)
@@ -753,49 +741,87 @@ function createWindow() {
   })
 }
 
-// 递归扫描目录中的支持文档文件
+const SCAN_CONCURRENCY = 16
+
+async function mapWithConcurrency(items, mapper) {
+  const results = new Array(items.length)
+  let nextIndex = 0
+
+  const workers = Array.from({ length: Math.min(SCAN_CONCURRENCY, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const currentIndex = nextIndex++
+      results[currentIndex] = await mapper(items[currentIndex])
+    }
+  })
+
+  await Promise.all(workers)
+  return results
+}
+
+// 使用有限并发扫描目录中的支持文档文件
 async function scanDirectory(dirPath) {
   const documentFiles = []
+  const markdownTitleTasks = []
+  let currentDirectories = [dirPath]
 
-  async function scanRecursive(currentPath) {
-    try {
-      const entries = await fs.promises.readdir(currentPath, { withFileTypes: true })
+  while (currentDirectories.length > 0) {
+    const entriesPerDirectory = await mapWithConcurrency(currentDirectories, async (currentPath) => {
+      try {
+        return await fs.promises.readdir(currentPath, { withFileTypes: true })
+      } catch (error) {
+        console.error('Error scanning directory:', currentPath, error)
+        return []
+      }
+    })
+    const nextDirectories = []
 
-      for (const entry of entries) {
+    for (let index = 0; index < currentDirectories.length; index++) {
+      const currentPath = currentDirectories[index]
+
+      for (const entry of entriesPerDirectory[index]) {
         const fullPath = path.join(currentPath, entry.name)
 
         if (entry.isDirectory()) {
           // 跳过隐藏文件夹和 node_modules
           if (!entry.name.startsWith('.') && entry.name !== 'node_modules') {
-            await scanRecursive(fullPath)
+            nextDirectories.push(fullPath)
           }
         } else if (entry.isFile()) {
           const ext = path.extname(entry.name).toLowerCase()
           if (SCANNABLE_DOCUMENT_EXTENSIONS.has(ext)) {
             const relativePath = path.relative(dirPath, fullPath)
             const fileType = getFileTypeFromExtension(ext)
-            const documentTitle = fileType === 'markdown'
-              ? await readMarkdownTitle(fullPath)
-              : undefined
-
-            documentFiles.push({
+            const documentFile = {
               name: path.basename(entry.name, path.extname(entry.name)),
               fileName: entry.name,
               fullPath: fullPath,
               relativePath: relativePath,
               directory: path.dirname(relativePath) || '.',
-              fileType: fileType,
-              ...(documentTitle ? { documentTitle } : {})
-            })
+              fileType: fileType
+            }
+
+            documentFiles.push(documentFile)
+            if (fileType === 'markdown') {
+              markdownTitleTasks.push({ fullPath, documentFile })
+            }
           }
         }
       }
-    } catch (error) {
-      console.error('Error scanning directory:', currentPath, error)
     }
+
+    currentDirectories = nextDirectories
   }
 
-  await scanRecursive(dirPath)
+  await mapWithConcurrency(markdownTitleTasks, async ({ fullPath, documentFile }) => {
+    try {
+      const documentTitle = await readMarkdownTitle(fullPath)
+      if (documentTitle) documentFile.documentTitle = documentTitle
+    } catch (error) {
+      // A title or file-handle failure must not abort the whole directory scan.
+      console.warn('Main: failed to finish reading markdown title:', fullPath, error.message)
+    }
+  })
+
   return documentFiles.sort((a, b) => a.relativePath.localeCompare(b.relativePath))
 }
 
@@ -1111,7 +1137,7 @@ ipcMain.handle('classify-files', async (event, fileData) => {
               directories.push({...file, path: dirPath})
               console.log('Main: confirmed directory:', dirPath)
             }
-          } catch (error) {
+          } catch {
             console.log('Main: path check failed, assuming directory by name:', file.name)
             directories.push(file)
           }
@@ -1282,17 +1308,13 @@ async function openFileInRenderer(filePath) {
         fileType = getFileTypeFromExtension(ext)
       }
 
-      mainWindow.webContents.executeJavaScript(`
-        if (window.electronAPI?.setFileData) {
-          window.electronAPI.setFileData({
-            content: ${JSON.stringify(content)},
-            fileName: ${JSON.stringify(fileName)},
-            originalName: ${JSON.stringify(originalName)},
-            filePath: ${JSON.stringify(filePath)},
-            fileType: ${JSON.stringify(fileType)}
-          })
-        }
-      `)
+      mainWindow.webContents.send('file-opened', {
+        content,
+        fileName,
+        originalName,
+        filePath,
+        fileType
+      })
     } catch (error) {
       console.error('Failed to read file:', error)
     }
@@ -1342,7 +1364,7 @@ const gotTheLock = app.requestSingleInstanceLock()
 if (!gotTheLock) {
   app.quit()
 } else {
-  app.on('second-instance', (event, commandLine, workingDirectory) => {
+  app.on('second-instance', (event, commandLine) => {
     // 当用户尝试运行第二个实例时，聚焦现有窗口并处理新的文件参数
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore()

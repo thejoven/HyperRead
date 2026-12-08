@@ -1,0 +1,3 @@
+# Nested Document
+
+DIRECTORY_SCAN_NESTED_OK

@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, shell } = require('electron')
+const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
   // 读取文件
@@ -138,6 +138,14 @@ ipcRenderer.on('file-opened', (_event, fileData) => {
 ipcRenderer.on('directory-scanned', (_event, directoryData) => {
   try {
     const ev = new CustomEvent('directory-content-loaded', { detail: directoryData })
+    window.dispatchEvent(ev)
+  } catch {}
+})
+
+// 监听导航拖拽的文件内容事件
+ipcRenderer.on('file-content-loaded', (_event, fileData) => {
+  try {
+    const ev = new CustomEvent('file-content-loaded', { detail: fileData })
     window.dispatchEvent(ev)
   } catch {}
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, startTransition, useRef } from 'react'
+import { useState, useEffect, useCallback, startTransition, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import FileList from '@/components/FileList'
@@ -52,7 +52,7 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
   const t = useT()
   const { shortcuts } = useShortcuts()
   const { resolvedTheme, setTheme, theme } = useTheme()
-  const { statusBarItems, sidebarPanels, emitDocumentOpen, emitDocumentClose, emitTabActivate } = usePlugins()
+  const { statusBarItems, sidebarPanels, emitDocumentOpen, emitDocumentClose } = usePlugins()
   const [activePluginPanel, setActivePluginPanel] = useState<string | null>(null)
   const [isRightSidebarCollapsed, setIsRightSidebarCollapsed] = useState(false)
 
@@ -91,6 +91,14 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
     useRegex: false,
     wholeWord: false
   })
+  const handleSearchChange = useCallback((query: string, options: SearchOptions) => {
+    setSearchQuery(query)
+    setSearchOptions(options)
+  }, [])
+  const handleCloseSearch = useCallback(() => {
+    setShowSearch(false)
+    setSearchQuery('')
+  }, [])
 
   // === File Navigation Hook ===
   const { handleFileNavigation } = useFileNavigation({
@@ -107,7 +115,7 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
     })
     directory.setIsDirectoryMode(false)
     directory.setIsEnhancedDragMode(false)
-  }, [tabs, directory])
+  }, [tabs, directory, setFileData])
 
   const handleDirectoryDrop = useCallback((dirData: DirectoryData, fileContentsCache: Record<string, string>, directoryEntries: FileSystemDirectoryEntry[], directoryNames: string[], allFiles: any[], firstFileData: FileData | null, systemRootPath?: string | null) => {
     // Use resetTabsWithCache to atomically set the initial tab and populate the full cache
@@ -128,7 +136,7 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
         setFileData(firstFileData)
       })
     }
-  }, [tabs, directory])
+  }, [tabs, directory, setFileData])
   // === Drag Drop Hook ===
   const { isDragOver } = useDragDrop({
     onSingleFileDrop: handleFileDrop,
@@ -173,12 +181,12 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
   }, [tabs.openTabs, tabs.activeTab, handleActivateTab])
 
   const returnToHome = useCallback(() => {
-    setShowSearch(false)
+    handleCloseSearch()
     startTransition(() => {
       setFileData(null)
     })
     directory.clearDirectoryState()
-  }, [directory, setFileData])
+  }, [directory, setFileData, handleCloseSearch])
 
   const handleCloseTab = useCallback((path: string) => {
     const closingLastTab = tabs.openTabs.length === 1 && tabs.openTabs[0]?.filePath === path
@@ -240,7 +248,7 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
     } finally {
       setLoading(false)
     }
-  }, [tabs, directory, addRecentItem])
+  }, [tabs, directory, addRecentItem, setFileData])
 
   const handleOpenDirectory = useCallback(async () => {
     if (!window.electronAPI) return
@@ -285,7 +293,7 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
     } finally {
       setLoading(false)
     }
-  }, [tabs, directory, addRecentItem])
+  }, [tabs, directory, addRecentItem, setFileData])
 
   const loadFileFromDirectory = useCallback(async (fileInfo: FileInfo) => {
     const setFileDataTransition = (data: FileData) => startTransition(() => setFileData(data))
@@ -296,7 +304,7 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
       tabs.openTabWithData,
       setLoading
     )
-  }, [directory, tabs])
+  }, [directory, tabs, setFileData])
 
   const handleRefresh = useCallback(async () => {
     await directory.handleRefresh(tabs.cache, tabs.setCacheBulk)
@@ -513,7 +521,7 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
 
     window.addEventListener('file-association-opened', handleFileAssociation as EventListener)
     return () => window.removeEventListener('file-association-opened', handleFileAssociation as EventListener)
-  }, [tabs])
+  }, [tabs, setFileData])
 
   // === DOMD Editor Save Listener ===
   useEffect(() => {
@@ -534,15 +542,18 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
   }, [fileData?.filePath, setFileData, tabs])
 
   // === Navigate to Line ===
+  const activeContent = fileData?.content
+  const fileLineCount = useMemo(
+    () => activeContent ? activeContent.split('\n').length : 0,
+    [activeContent]
+  )
   const handleNavigateToLine = useCallback((lineNumber: number) => {
-    const contentElement = document.querySelector('.content-scroll') || document.querySelector('.markdown-content')
-    if (!contentElement || !fileData) return
-    const lines = fileData.content.split('\n')
-    if (lineNumber < 1 || lineNumber > lines.length) return
-    const percentage = (lineNumber - 1) / lines.length
+    const contentElement = document.querySelector('.content-scroll')
+    if (!contentElement || !fileData || lineNumber < 1 || lineNumber > fileLineCount) return
+    const percentage = (lineNumber - 1) / fileLineCount
     const scrollTop = contentElement.scrollHeight * percentage
     contentElement.scrollTo({ top: scrollTop, behavior: 'smooth' })
-  }, [fileData])
+  }, [fileData, fileLineCount])
 
   // === Non-Electron Check ===
   if (!window.electronAPI?.isElectron) {
@@ -649,11 +660,8 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
                     showSearch={showSearch}
                     searchQuery={searchQuery}
                     searchOptions={searchOptions}
-                    onCloseSearch={() => setShowSearch(false)}
-                    onSearchChange={(query, options) => {
-                      setSearchQuery(query)
-                      setSearchOptions(options)
-                    }}
+                    onCloseSearch={handleCloseSearch}
+                    onSearchChange={handleSearchChange}
                     onFileNavigation={handleFileNavigation}
                     onNavigateToLine={handleNavigateToLine}
                   />
@@ -694,11 +702,8 @@ export default function ElectronApp({ activeDocRef }: ElectronAppProps) {
                 showSearch={showSearch}
                 searchQuery={searchQuery}
                 searchOptions={searchOptions}
-                onCloseSearch={() => setShowSearch(false)}
-                onSearchChange={(query, options) => {
-                  setSearchQuery(query)
-                  setSearchOptions(options)
-                }}
+                onCloseSearch={handleCloseSearch}
+                onSearchChange={handleSearchChange}
                 onFileNavigation={handleFileNavigation}
                 onNavigateToLine={handleNavigateToLine}
               />

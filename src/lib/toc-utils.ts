@@ -51,58 +51,42 @@ export function createHeadingIdFactory() {
   }
 }
 
-function stripFencedCodeBlocks(content: string): string {
-  const lines = content.split(/\r?\n/)
-  let fence: string | null = null
-
-  return lines
-    .map((line) => {
-      const fenceMatch = line.match(/^ {0,3}(`{3,}|~{3,})/)
-      if (fenceMatch) {
-        const marker = fenceMatch[1][0]
-        if (!fence) {
-          fence = marker
-          return ''
-        }
-
-        if (fence === marker) {
-          fence = null
-          return ''
-        }
-      }
-
-      return fence ? '' : line
-    })
-    .join('\n')
-}
-
 function cleanAtxHeadingText(rawText: string): string {
   return rawText.replace(/[ \t]+#+[ \t]*$/, '').trim()
 }
 
 export function extractHeadings(content: string): Heading[] {
-  const lines = stripFencedCodeBlocks(content).split(/\r?\n/)
+  const lines = content.split(/\r?\n/)
   const headings: Heading[] = []
   const createId = createHeadingIdFactory()
+  let fence: string | null = null
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]
-    const atxMatch = line.match(/^ {0,3}(#{1,6})[ \t]+(.+)$/)
+    const fenceMatch = line.match(/^ {0,3}(`{3,}|~{3,})/)
 
-    if (atxMatch) {
-      const level = atxMatch[1].length
-      const text = stripMarkdownInline(cleanAtxHeadingText(atxMatch[2]))
-      if (text) {
-        headings.push({ id: createId(text), text, level })
-      }
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0]
+      if (!fence) fence = marker
+      else if (fence === marker) fence = null
       continue
     }
 
-    const nextLine = lines[index + 1]
-    const setextMatch = nextLine?.match(/^ {0,3}(=+|-+)[ \t]*$/)
-    const setextText = stripMarkdownInline(line.trim())
+    if (fence) continue
 
-    if (setextMatch && setextText) {
+    const atxMatch = line.match(/^ {0,3}(#{1,6})[ \t]+(.+)$/)
+    if (atxMatch) {
+      const level = atxMatch[1].length
+      const text = stripMarkdownInline(cleanAtxHeadingText(atxMatch[2]))
+      if (text) headings.push({ id: createId(text), text, level })
+      continue
+    }
+
+    const setextMatch = lines[index + 1]?.match(/^ {0,3}(=+|-+)[ \t]*$/)
+    if (!setextMatch) continue
+
+    const setextText = stripMarkdownInline(line.trim())
+    if (setextText) {
       headings.push({
         id: createId(setextText),
         text: setextText,

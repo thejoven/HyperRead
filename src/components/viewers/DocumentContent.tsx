@@ -60,7 +60,6 @@ export default function DocumentContent({
         <PdfViewerSimple
           data={fileData.content}
           fileName={fileData.fileName}
-          filePath={fileData.filePath}
           className={`h-full ${className}`}
         />
       </Suspense>
@@ -120,8 +119,8 @@ export default function DocumentContent({
         filePath={fileData.filePath}
         fontSize={fontSize}
         onFileNavigation={onFileNavigation}
-        searchQuery={showSearch ? searchQuery : undefined}
-        searchOptions={showSearch ? searchOptions : undefined}
+        searchQuery={showSearch && searchQuery.trim() ? searchQuery : undefined}
+        searchOptions={showSearch && searchQuery.trim() ? searchOptions : undefined}
         className={`${maxWidthClass} mx-auto px-4 py-6`}
       />
     </div>

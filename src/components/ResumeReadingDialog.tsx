@@ -23,7 +23,7 @@ export default function ResumeReadingDialog({
 
   if (!isOpen || !progress) return null
 
-  const handleBackdropClick = (e: React.MouseEvent) => {
+  const handleBackdropClick = () => {
     // 点击背景不关闭，必须选择一个选项
   }
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { ImageIcon, AlertCircle } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import ImageViewer from './ImageViewer'
 import { useLinkContext } from './LinkContext'
@@ -31,6 +31,7 @@ export default function LocalImage({
   const [retryCount, setRetryCount] = useState(0)
   const maxRetries = 2
   const isMountedRef = useRef(true)
+  const isRemoteImage = src.startsWith('http://') || src.startsWith('https://') || src.startsWith('//')
 
   // Cleanup function to prevent memory leaks
   useEffect(() => {
@@ -41,6 +42,8 @@ export default function LocalImage({
 
   // Load image data
   useEffect(() => {
+    if (isRemoteImage) return
+
     const electronAPI = window.electronAPI
 
     if (!src || !electronAPI?.readImage) {
@@ -101,7 +104,10 @@ export default function LocalImage({
         // Retry on network/IPC errors
         if (attempt < maxRetries) {
           console.log(`LocalImage: Retrying due to exception (${attempt + 1}/${maxRetries})`)
-          setTimeout(() => loadImage(attempt + 1), 1000 * (attempt + 1))
+          retryTimeout = setTimeout(() => {
+            retryTimeout = null
+            loadImage(attempt + 1)
+          }, 1000 * (attempt + 1))
           return
         }
 
@@ -122,7 +128,7 @@ export default function LocalImage({
         clearTimeout(retryTimeout)
       }
     }
-  }, [src, markdownFilePath, retryCount])
+  }, [src, markdownFilePath, retryCount, isRemoteImage])
 
   // Manual retry function
   const handleRetry = () => {
@@ -130,8 +136,6 @@ export default function LocalImage({
   }
 
   // Check if it's a remote image
-  const isRemoteImage = src.startsWith('http://') || src.startsWith('https://') || src.startsWith('//')
-
   // For remote images, use normal img tag with conditional ImageViewer
   if (isRemoteImage) {
     const imageElement = (

@@ -10,7 +10,7 @@ interface PluginAPI {
 
 function estimateReadingTime(text: string, cnSpeed: number, enSpeed: number): string {
   const chineseChars = (text.match(/[一-鿿]/g) || []).length
-  const nonChineseText = text.replace(/[一-鿿　-〿＀-￯]/g, ' ')
+  const nonChineseText = text.replace(/[一-鿿\u3000-〿＀-￯]/g, ' ')
   const enWordCount = nonChineseText.trim().split(/\s+/).filter(w => /[a-zA-Z]/.test(w)).length
 
   const cnMinutes = chineseChars / cnSpeed

@@ -431,31 +431,6 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
     }
   }
 
-  // Go to first page
-  const goToFirst = async () => {
-    if (rendition && book) {
-      try {
-        await rendition.display(0)
-      } catch {
-        // ignore navigation errors
-      }
-    }
-  }
-
-  // Go to last page
-  const goToLast = async () => {
-    if (rendition && book) {
-      try {
-        const spine = book.spine as any
-        if (spine && spine.last) {
-          await rendition.display(spine.last().href)
-        }
-      } catch {
-        // ignore navigation errors
-      }
-    }
-  }
-
   // Get shortcuts from context
   const { shortcuts } = useShortcuts()
 

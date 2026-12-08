@@ -4,7 +4,7 @@ function analyze(text) {
   const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim().length > 0).length;
   const sentences = text.split(/[。！？.!?]+/).filter((s) => s.trim().length > 0).length;
   const chineseChars = (text.match(/[一-鿿]/g) || []).length;
-  const nonCn = text.replace(/[一-鿿　-〿＀-￯]/g, " ");
+  const nonCn = text.replace(/[一-鿿\u3000-〿＀-￯]/g, " ");
   const englishWords = nonCn.trim().split(/\s+/).filter((w) => /[a-zA-Z]/.test(w)).length;
   const totalChars = text.replace(/\s/g, "").length;
   return { paragraphs, sentences, chineseChars, englishWords, totalChars, lines };

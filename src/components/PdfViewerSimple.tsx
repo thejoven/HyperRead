@@ -5,7 +5,6 @@ import React, { useEffect, useState } from 'react'
 interface PdfViewerSimpleProps {
   data: string  // PDF file path (in Electron)
   fileName: string
-  filePath: string
   className?: string
 }
 
@@ -36,7 +35,7 @@ function createPdfUrl(data: string) {
   return ''
 }
 
-export default function PdfViewerSimple({ data, fileName, filePath: _filePath, className }: PdfViewerSimpleProps) {
+export default function PdfViewerSimple({ data, fileName, className }: PdfViewerSimpleProps) {
   const [pdfUrl, setPdfUrl] = useState<string>('')
 
   useEffect(() => {

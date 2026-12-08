@@ -21,6 +21,7 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
   const panelId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
+  const domHeadingsCacheRef = useRef<{ source: Heading[]; elements: HTMLElement[] } | null>(null)
 
   const headingIndexById = useMemo(() => {
     return new Map(headings.map((heading, index) => [heading.id, index]))
@@ -30,17 +31,33 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
     const scrollContainer = scrollContainerRef.current
     if (!scrollContainer || headings.length === 0) return
 
-    const domHeadings = getContentHeadings(scrollContainer)
+    let cached = domHeadingsCacheRef.current
+    if (
+      !cached ||
+      cached.source !== headings ||
+      (cached.elements.length > 0 &&
+        (!cached.elements[0].isConnected || !cached.elements[cached.elements.length - 1].isConnected))
+    ) {
+      cached = { source: headings, elements: getContentHeadings(scrollContainer) }
+      domHeadingsCacheRef.current = cached
+    }
+
+    const domHeadings = cached.elements
     const containerRect = scrollContainer.getBoundingClientRect()
     const activationLine = containerRect.top + Math.min(120, scrollContainer.clientHeight * 0.22)
     let currentId = domHeadings[0]?.id ?? headings[0]?.id ?? ''
+    let low = 0
+    let high = domHeadings.length - 1
 
-    for (const heading of domHeadings) {
-      const rect = heading.getBoundingClientRect()
-      if (rect.top <= activationLine) {
-        currentId = heading.id
+    // Headings are vertically ordered. Binary search avoids measuring every
+    // heading on each animation frame for documents with large TOCs.
+    while (low <= high) {
+      const middle = (low + high) >>> 1
+      if (domHeadings[middle].getBoundingClientRect().top <= activationLine) {
+        currentId = domHeadings[middle].id
+        low = middle + 1
       } else {
-        break
+        high = middle - 1
       }
     }
 
@@ -116,7 +133,7 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
     return null
   }
 
-  const activeIndex = Math.max(0, headings.findIndex((heading) => heading.id === activeId))
+  const activeIndex = headingIndexById.get(activeId) ?? 0
 
   return (
     <div

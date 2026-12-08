@@ -403,7 +403,7 @@ export function useDragDrop({ onSingleFileDrop, onDirectoryDrop }: UseDragDropOp
       }
     }
 
-    const handleDragLeave = (e: DragEvent) => {
+    const handleDragLeave = () => {
       dragCounter.current -= 1
       console.log('React: dragleave, counter:', dragCounter.current)
       

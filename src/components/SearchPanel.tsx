@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { X, Search, ChevronDown, ChevronUp, Type, Regex, FileSearch } from 'lucide-react'
-import { searchInContent, formatResultCount, debounce, SearchOptions, SearchMatch } from '@/lib/search/search-engine'
+import { searchInContent, debounce, SearchOptions, SearchMatch } from '@/lib/search/search-engine'
 import SearchResultItem from './SearchResultItem'
 import { useT } from '@/lib/i18n'
 import { useShortcuts } from '@/contexts/ShortcutContext'
@@ -47,10 +47,13 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
     }
   }, [isOpen])
 
-  // Debounced search function
+  // Run result search and Markdown highlighting through the same debounce
+  // pipeline so each keystroke does not synchronously reparse the document.
   const debouncedSearch = useMemo(
     () =>
       debounce((searchQuery: string, options: SearchOptions) => {
+        onSearchQueryChange?.(searchQuery, options)
+
         if (!searchQuery.trim()) {
           setMatches([])
           setCurrentMatchIndex(0)
@@ -66,17 +69,20 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
         setSearchTime(result.searchTime)
         setIsSearching(false)
       }, 300),
-    [content]
+    [content, onSearchQueryChange]
   )
 
-  // Trigger search when query or options change
   useEffect(() => {
     debouncedSearch(query, searchOptions)
-    // Notify parent about search query change
-    if (onSearchQueryChange) {
-      onSearchQueryChange(query, searchOptions)
-    }
-  }, [query, searchOptions, debouncedSearch, onSearchQueryChange])
+  }, [query, searchOptions, debouncedSearch])
+
+  useEffect(() => () => debouncedSearch.cancel(), [debouncedSearch])
+
+  const scrollToResultItem = useCallback((index: number) => {
+    const container = resultsContainerRef.current
+    const targetItem = container?.children[index] as HTMLElement | undefined
+    targetItem?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [])
 
   // Navigate to next match
   const goToNextMatch = useCallback(() => {
@@ -91,7 +97,7 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
 
     // Scroll to the result in the list
     scrollToResultItem(nextIndex)
-  }, [matches, currentMatchIndex, onNavigateToLine])
+  }, [matches, currentMatchIndex, onNavigateToLine, scrollToResultItem])
 
   // Navigate to previous match
   const goToPreviousMatch = useCallback(() => {
@@ -106,22 +112,7 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
 
     // Scroll to the result in the list
     scrollToResultItem(prevIndex)
-  }, [matches, currentMatchIndex, onNavigateToLine])
-
-  // Scroll to specific result item in the list
-  const scrollToResultItem = (index: number) => {
-    if (!resultsContainerRef.current) return
-
-    const resultItems = resultsContainerRef.current.querySelectorAll('[role="button"]')
-    const targetItem = resultItems[index] as HTMLElement
-
-    if (targetItem) {
-      targetItem.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest'
-      })
-    }
-  }
+  }, [matches, currentMatchIndex, onNavigateToLine, scrollToResultItem])
 
   // Handle keyboard shortcuts
   useEffect(() => {
@@ -332,8 +323,9 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                   <SearchResultItem
                     key={`${match.lineNumber}-${index}`}
                     match={match}
+                    index={index}
                     isActive={index === currentMatchIndex}
-                    onClick={() => handleResultClick(index)}
+                    onSelect={handleResultClick}
                   />
                 ))
               )}

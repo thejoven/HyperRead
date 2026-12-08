@@ -16,175 +16,112 @@ export interface SearchMatch {
   matchEnd: number
   beforeContext: string
   afterContext: string
-  matchedText: string
 }
 
 export interface SearchResult {
   matches: SearchMatch[]
-  totalMatches: number
   searchTime: number
 }
 
-/**
- * Debounce function to limit search frequency
- */
+export interface DebouncedFunction<T extends (...args: any[]) => any> {
+  (...args: Parameters<T>): void
+  cancel: () => void
+}
+
+/** Debounce calls and allow stale work to be cancelled on unmount. */
 export function debounce<T extends (...args: any[]) => any>(
   func: T,
   wait: number
-): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout | null = null
+): DebouncedFunction<T> {
+  let timeout: ReturnType<typeof setTimeout> | null = null
 
-  return function executedFunction(...args: Parameters<T>) {
-    const later = () => {
+  const executedFunction = (...args: Parameters<T>) => {
+    if (timeout) clearTimeout(timeout)
+    timeout = setTimeout(() => {
       timeout = null
       func(...args)
-    }
-
-    if (timeout) {
-      clearTimeout(timeout)
-    }
-    timeout = setTimeout(later, wait)
+    }, wait)
   }
+
+  executedFunction.cancel = () => {
+    if (timeout) clearTimeout(timeout)
+    timeout = null
+  }
+
+  return executedFunction
 }
 
-/**
- * Escape special regex characters in a string
- */
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/**
- * Create regex pattern based on search options
- */
-function createSearchPattern(query: string, options: SearchOptions): RegExp | null {
+/** Compile a query once and reuse it for every line or rendered text node. */
+export function createSearchPattern(query: string, options: SearchOptions): RegExp | null {
   if (!query) return null
 
   try {
-    let pattern = query
-
-    // If not using regex mode, escape special characters
-    if (!options.useRegex) {
-      pattern = escapeRegex(query)
-    }
-
-    // Add word boundary if whole word matching is enabled
-    if (options.wholeWord) {
-      pattern = `\\b${pattern}\\b`
-    }
-
-    // Create regex with appropriate flags
-    const flags = options.caseSensitive ? 'g' : 'gi'
-    return new RegExp(pattern, flags)
-  } catch (error) {
-    // Invalid regex pattern
-    console.error('Invalid search pattern:', error)
+    let pattern = options.useRegex ? query : escapeRegex(query)
+    if (options.wholeWord) pattern = `\\b${pattern}\\b`
+    return new RegExp(pattern, options.caseSensitive ? 'g' : 'gi')
+  } catch {
     return null
   }
 }
 
-/**
- * Get context around a match (characters before and after)
- */
-function getContext(line: string, matchStart: number, matchEnd: number, contextLength: number = 40): {
-  before: string
-  after: string
-} {
+function getContext(line: string, matchStart: number, matchEnd: number, contextLength = 40) {
   const before = line.substring(Math.max(0, matchStart - contextLength), matchStart)
   const after = line.substring(matchEnd, Math.min(line.length, matchEnd + contextLength))
 
   return {
-    before: before.length < matchStart ? before : '...' + before.substring(3),
+    before: before.length < matchStart ? '...' + before.substring(3) : before,
     after: after.length < line.length - matchEnd ? after : after.substring(0, after.length - 3) + '...'
   }
 }
 
-/**
- * Search through markdown content
- */
+const EMPTY_CONTEXT = { before: '', after: '' }
+
+/** Search through markdown content one line at a time. */
 export function searchInContent(
   content: string,
   query: string,
   options: SearchOptions
 ): SearchResult {
   const startTime = performance.now()
-
-  // Create search pattern
   const pattern = createSearchPattern(query, options)
 
   if (!pattern) {
-    return {
-      matches: [],
-      totalMatches: 0,
-      searchTime: performance.now() - startTime
-    }
+    return { matches: [], searchTime: performance.now() - startTime }
   }
 
-  // Split content into lines
   const lines = content.split('\n')
   const matches: SearchMatch[] = []
 
-  // Search each line
-  lines.forEach((line, index) => {
-    // Reset regex lastIndex for each line
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
     pattern.lastIndex = 0
 
     let match: RegExpExecArray | null
     while ((match = pattern.exec(line)) !== null) {
       const matchStart = match.index
       const matchEnd = match.index + match[0].length
-      const context = getContext(line, matchStart, matchEnd)
+      // The preview only renders context for long lines. Avoid two substrings
+      // and an object allocation for every match in ordinary short lines.
+      const context = line.length > 100
+        ? getContext(line, matchStart, matchEnd)
+        : EMPTY_CONTEXT
 
       matches.push({
-        lineNumber: index + 1, // 1-indexed line numbers
+        lineNumber: index + 1,
         lineContent: line,
         matchStart,
         matchEnd,
         beforeContext: context.before,
         afterContext: context.after,
-        matchedText: match[0]
       })
 
-      // Prevent infinite loop for zero-width matches
-      if (match.index === pattern.lastIndex) {
-        pattern.lastIndex++
-      }
+      if (match.index === pattern.lastIndex) pattern.lastIndex++
     }
-  })
-
-  const endTime = performance.now()
-
-  return {
-    matches,
-    totalMatches: matches.length,
-    searchTime: endTime - startTime
   }
-}
 
-/**
- * Highlight matches in text for display
- */
-export function highlightMatches(
-  text: string,
-  matchStart: number,
-  matchEnd: number
-): { before: string; match: string; after: string } {
-  return {
-    before: text.substring(0, matchStart),
-    match: text.substring(matchStart, matchEnd),
-    after: text.substring(matchEnd)
-  }
-}
-
-/**
- * Format search result count message
- */
-export function formatResultCount(count: number): string {
-  if (count === 0) {
-    return 'No results'
-  } else if (count === 1) {
-    return '1 result'
-  } else {
-    return `${count} results`
-  }
+  return { matches, searchTime: performance.now() - startTime }
 }
