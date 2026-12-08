@@ -11,7 +11,7 @@ A beautiful macOS-style document reader supporting Markdown, PDF, and EPUB, buil
 
 <a href="https://www.producthunt.com/products/hyperread?embed=true&utm_source=badge-featured&utm_medium=badge&utm_source=badge-hyperread" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1032883&theme=light&t=1761980700711" alt="HyperRead - HyperRead&#0032;Read&#0032;smarter&#0046;&#0032;Read&#0032;faster&#0046; | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 
-[![Version](https://img.shields.io/badge/version-5.6.2-blue.svg)](https://github.com/thejoven/HyperRead/releases)
+[![Version](https://img.shields.io/badge/version-5.6.9-blue.svg)](https://github.com/thejoven/HyperRead/releases/tag/v5.6.9)
 [![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://github.com/thejoven/HyperRead)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-green.svg)](LICENSE)
 [![Downloads](https://img.shields.io/badge/downloads-latest-brightgreen.svg)](https://github.com/thejoven/HyperRead/releases/latest)
@@ -53,11 +53,11 @@ English | [简体中文](./docs/user-guide/README-zh.md)
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/Download-HyperRead%205.6.2-blue?style=for-the-badge&logo=apple)](https://github.com/thejoven/HyperRead/releases/latest)
+[![Download](https://img.shields.io/badge/Download-HyperRead%205.6.9-blue?style=for-the-badge&logo=apple)](https://github.com/thejoven/HyperRead/releases/download/v5.6.9/HyperRead-5.6.9-arm64.dmg)
 
 </div>
 
-1. Download `HyperRead-5.6.2-arm64.dmg` installer
+1. Download `HyperRead-5.6.9-arm64.dmg` installer
 2. Double-click the DMG file
 3. Drag HyperRead to Applications folder
 4. First run may require permission in "System Preferences > Security & Privacy"
@@ -362,7 +362,27 @@ This project is open source under the [GNU Affero General Public License v3.0](L
 
 ## 📝 What's New
 
-### 🎉 Version 5.6.2 (Latest)
+### 🎉 Version 5.6.9 (Latest)
+
+**Performance & Release Improvements:**
+- ⚡ **Faster Document Loading** - Optimized directory scanning with bounded concurrency and parallel Markdown title extraction
+- 📖 **Rendering Hot Paths** - Improved Markdown rendering, search, TOC extraction, and document navigation
+- 📦 **Leaner Startup** - Kept Mermaid and EPUB on lazy-loaded paths and removed unused dependencies
+- 🛠️ **Release Workflow** - Added hot-path benchmarks, regression tests, and macOS signing and notarization validation
+
+### Version 5.6.8
+
+**Highlights:**
+- 🔗 **Chinese Path Compatibility** - Fixed URL-encoded Chinese paths in Markdown file links and local images
+- ⌨️ **Configurable App Shortcuts** - Unified shortcut matching and conflict handling across document views
+- 📌 **macOS Default App Setting** - Set HyperRead as the default app for Markdown and PDF documents from Settings
+- 🔌 **Bundled Plugin Management** - Improved packaged plugin and resource loading, with default-enabled plugin state management
+- 🖱️ **Drag & Drop Refinements** - Improved dragged-file state handling and editor toolbar UI
+
+**Fixes:**
+- 📄 **Packaged PDF Rendering** - Resolved PDF display issues in packaged builds
+
+### Version 5.6.2
 
 **Improvements:**
 - 📁 **HTML Document Support** - Added `.html` and `.htm` loading, file association, and viewer support

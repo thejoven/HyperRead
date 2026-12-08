@@ -5,6 +5,45 @@ All notable changes to HyperRead will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.6.9] - 2026-12-08
+
+### Changed
+- Optimized document reading, directory scanning, search, table-of-contents extraction, and rendering hot paths.
+- Improved lazy loading to avoid preloading large Mermaid and EPUB libraries.
+- Streamlined dependencies and the macOS release validation workflow.
+
+### Added
+- Added hot-path benchmarks and regression tests for Markdown rendering, search, and TOC utilities.
+
+## [5.6.8] - 2026-07-02
+
+### Fixed
+- Fixed URL-encoded Chinese paths in Markdown file links.
+
+## [5.6.7] - 2026-06-17
+
+### Changed
+- Improved drag-and-drop file state handling and editor toolbar UI.
+
+### Fixed
+- Fixed URL-encoded non-ASCII paths when reading local images.
+- Corrected icon typing in the editor component.
+
+## [5.6.6] - 2026-05-29
+
+### Fixed
+- Fixed PDF rendering in packaged applications.
+
+## [5.6.5] - 2026-05-28
+
+### Added
+- Added configurable application shortcuts with unified matching and conflict handling.
+- Added default-enabled state handling for bundled plugins.
+- Included bundled plugins and DOMD resources in packaged applications.
+
+### Changed
+- Improved bundled plugin and resource directory resolution in development and packaged builds.
+
 ## [5.6.4] - 2026-05-28
 
 ### Changed

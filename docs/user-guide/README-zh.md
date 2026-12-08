@@ -8,7 +8,7 @@
 
 一个美观的 macOS 风格文档阅读器，支持 Markdown、PDF、EPUB，基于 Electron 构建。
 
-[![Version](https://img.shields.io/badge/version-5.6.2-blue.svg)](https://github.com/thejoven/HyperRead/releases)
+[![Version](https://img.shields.io/badge/version-5.6.9-blue.svg)](https://github.com/thejoven/HyperRead/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://github.com/thejoven/HyperRead)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-green.svg)](../../LICENSE)
 [![Downloads](https://img.shields.io/badge/downloads-latest-brightgreen.svg)](https://github.com/thejoven/HyperRead/releases/latest)
@@ -50,11 +50,11 @@
 
 <div align="center">
 
-[![Download](https://img.shields.io/badge/Download-HyperRead%205.6.2-blue?style=for-the-badge&logo=apple)](https://github.com/thejoven/HyperRead/releases/latest)
+[![Download](https://img.shields.io/badge/Download-HyperRead%205.6.9-blue?style=for-the-badge&logo=apple)](https://github.com/thejoven/HyperRead/releases/latest)
 
 </div>
 
-1. 下载 `HyperRead-5.6.2-arm64.dmg` 安装包
+1. 下载 `HyperRead-5.6.9-arm64.dmg` 安装包
 2. 双击 DMG 文件
 3. 将 HyperRead 拖拽到 Applications 文件夹
 4. 首次运行可能需要在"系统偏好设置 > 安全性与隐私"中允许
@@ -323,7 +323,27 @@ export default {
 
 ## 📝 最新更新
 
-### 🎉 版本 5.6.2（最新）
+### 🎉 版本 5.6.9（最新）
+
+**性能与发布优化：**
+- ⚡ **更快的文档加载** - 通过有限并发目录扫描和 Markdown 标题并行提取提升加载速度
+- 📖 **渲染热路径优化** - 改进 Markdown 渲染、搜索、目录提取和文档导航性能
+- 📦 **更轻量的启动** - 保持 Mermaid 和 EPUB 按需加载，并移除未使用的依赖
+- 🛠️ **发布流程完善** - 新增热路径基准测试、回归测试以及 macOS 签名和公证验证
+
+### 版本 5.6.8
+
+**主要更新：**
+- 🔗 **中文路径兼容性** - 修复 Markdown 文件链接和本地图片中 URL 编码中文路径的解析问题
+- ⌨️ **可配置应用快捷键** - 统一各文档视图的快捷键匹配与冲突处理
+- 📌 **macOS 默认应用设置** - 可在设置中将 HyperRead 设为 Markdown 和 PDF 的默认打开应用
+- 🔌 **内置插件管理** - 优化打包插件与资源加载，支持默认启用插件的状态管理
+- 🖱️ **拖拽体验优化** - 改进拖拽文件状态处理和编辑器工具栏界面
+
+**修复：**
+- 📄 **打包版 PDF 渲染** - 修复打包应用中的 PDF 显示问题
+
+### 版本 5.6.2
 
 **改进：**
 - 📁 **HTML 文档支持** - 新增 `.html` 和 `.htm` 加载、文件关联和阅读视图支持
