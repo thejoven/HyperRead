@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { X, ZoomIn, ZoomOut, RotateCcw, Hand, Home, Maximize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useTranslation } from '@/lib/i18n'
 
 interface ImageViewerProps {
   src: string
@@ -19,6 +20,7 @@ export default function ImageViewer({
   className = '',
   children
 }: ImageViewerProps) {
+  const { mermaid: controls, viewers: { image } } = useTranslation().translations
   const fullscreenRef = useRef<HTMLDivElement>(null)
   const fullscreenContainerRef = useRef<HTMLDivElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -199,14 +201,14 @@ export default function ImageViewer({
       <div
         className={`relative group cursor-pointer ${className}`}
         onClick={toggleFullscreen}
-        title="点击查看大图"
+        title={image.preview}
       >
         {/* Expand button - top right corner */}
         <Button
           variant="ghost"
           size="sm"
           className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity size-8 p-0 bg-background/80 hover:bg-background border border-border shadow-sm z-10"
-          title="全屏查看图片"
+          title={image.fullscreen}
           onClick={(e) => {
             e.stopPropagation()
             toggleFullscreen()
@@ -228,7 +230,7 @@ export default function ImageViewer({
                 size="sm"
                 className="size-8 p-0 text-white hover:bg-white/20"
                 onClick={toggleFullscreen}
-                title="关闭全屏"
+                title={controls.closeFullscreen}
               >
                 <X className="size-4" />
               </Button>
@@ -278,7 +280,7 @@ export default function ImageViewer({
                 size="sm"
                 className={`size-8 p-0 ${isDragEnabled ? 'bg-white text-black' : 'text-white hover:bg-white/20'}`}
                 onClick={toggleDragMode}
-                title={isDragEnabled ? "关闭拖拽模式" : "开启拖拽模式"}
+                title={isDragEnabled ? controls.disableDrag : controls.enableDrag}
               >
                 <Hand className="size-4" />
               </Button>
@@ -289,7 +291,7 @@ export default function ImageViewer({
                 size="sm"
                 className="size-8 p-0 text-white hover:bg-white/20"
                 onClick={resetPosition}
-                title="回到原点"
+                title={controls.resetPosition}
               >
                 <Home className="size-4" />
               </Button>
@@ -303,7 +305,7 @@ export default function ImageViewer({
                 size="sm"
                 className="size-8 p-0 text-white hover:bg-white/20"
                 onClick={zoomIn}
-                title="放大"
+                title={controls.zoomIn}
               >
                 <ZoomIn className="size-4" />
               </Button>
@@ -312,7 +314,7 @@ export default function ImageViewer({
                 size="sm"
                 className="size-8 p-0 text-white hover:bg-white/20"
                 onClick={zoomOut}
-                title="缩小"
+                title={controls.zoomOut}
               >
                 <ZoomOut className="size-4" />
               </Button>
@@ -321,7 +323,7 @@ export default function ImageViewer({
                 size="sm"
                 className="size-8 p-0 text-white hover:bg-white/20"
                 onClick={resetZoom}
-                title="重置缩放和位置"
+                title={controls.resetZoom}
               >
                 <RotateCcw className="size-4" />
               </Button>
@@ -332,7 +334,7 @@ export default function ImageViewer({
               </div>
               {isDragEnabled && (
                 <div className="text-xs text-center text-white px-1">
-                  拖拽
+                  {controls.drag}
                 </div>
               )}
             </div>

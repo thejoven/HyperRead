@@ -5,6 +5,12 @@
   "apiVersion": 1,
   "author": "HyperRead",
   "description": "收藏/书签文档，侧边栏快速访问，支持添加备注",
+  "locales": {
+    "en": {
+      "name": "Bookmarks",
+      "description": "Bookmark documents, add notes, and open saved bookmarks from the sidebar."
+    }
+  },
   "main": "main.js",
   "styles": "styles.css",
   "permissions": ["ui:sidebar", "ui:documentAction", "events:document", "storage"]

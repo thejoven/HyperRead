@@ -1,55 +1,63 @@
 'use client'
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
-import ePub, { Book, Rendition } from 'epubjs'
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
+import ePub, { type Book, type Location, type Rendition } from 'epubjs'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react'
 import { useShortcuts } from '@/contexts/ShortcutContext'
-import { epubReadingProgress, ReadingProgress } from '@/lib/epub-reading-progress'
+import { useTranslation, type Translations } from '@/lib/i18n'
+import { epubReadingProgress, type ReadingProgress } from '@/lib/epub-reading-progress'
+import type { ContentWidth } from '@/hooks/use-settings'
 import { isEditableShortcutTarget, keyboardEventMatchesAnyShortcut } from '@/lib/shortcut-matcher'
 import ResumeReadingDialog from './ResumeReadingDialog'
 
 interface EpubViewerProps {
-  data: string  // EPUB file path or blob URL
+  data: string  // EPUB file path, blob URL or base64
   fileName: string
   filePath: string
   className?: string
   fontSize?: number
-  contentWidth?: 'narrow' | 'medium' | 'wide' | 'full'
+  contentWidth?: ContentWidth
 }
 
-// Pure utility functions extracted outside the component
-function getContentPadding(contentWidth: 'narrow' | 'medium' | 'wide' | 'full'): string {
-  switch (contentWidth) {
-    case 'narrow':
-      return '2rem 3rem'
-    case 'medium':
-      return '2rem 2.5rem'
-    case 'wide':
-      return '2rem 2rem'
-    case 'full':
-      return '2rem 2rem'
-    default:
-      return '2rem 2.5rem'
+type EpubError = { key: keyof Translations['epub']['errors']; detail?: string }
+
+async function readEpubData(data: string, signal: AbortSignal): Promise<ArrayBuffer | null> {
+  if (data.startsWith('blob:') || data.startsWith('/') || /^[A-Z]:\\/i.test(data)) {
+    const url = data.startsWith('blob:') ? data : `file://${data.replace(/\\/g, '/')}`
+    const response = await fetch(url, { signal })
+    if (!response.ok) throw new Error(response.statusText || String(response.status))
+    return response.arrayBuffer()
+  }
+
+  try {
+    if ('fromBase64' in Uint8Array && typeof Uint8Array.fromBase64 === 'function') {
+      const bytes: Uint8Array<ArrayBuffer> = Uint8Array.fromBase64(data)
+      return bytes.buffer
+    }
+    // Older Chromium versions lack fromBase64. Avoid Array.from's per-byte callback.
+    const binary = atob(data)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    return bytes.buffer
+  } catch {
+    try {
+      const response = await fetch(data, { signal })
+      return await response.arrayBuffer()
+    } catch {
+      return null
+    }
   }
 }
 
-function getMaxWidth(width: 'narrow' | 'medium' | 'wide' | 'full'): string {
-  switch (width) {
-    case 'narrow':
-      return '672px'  // max-w-2xl
-    case 'medium':
-      return '896px'  // max-w-4xl
-    case 'wide':
-      return '1152px' // max-w-6xl
-    case 'full':
-      return '100%'   // max-w-none
-    default:
-      return '896px'
-  }
+const layouts = {
+  narrow: { maxWidth: '672px', padding: '2rem 3rem' },
+  medium: { maxWidth: '896px', padding: '2rem 2.5rem' },
+  wide: { maxWidth: '1152px', padding: '2rem 2rem' },
+  full: { maxWidth: '100%', padding: '2rem 2rem' },
 }
 
-function getThemeConfig(fontSize: number, contentWidth: 'narrow' | 'medium' | 'wide' | 'full') {
+function getThemeConfig(fontSize: number, padding: string) {
   return {
     body: {
       'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important',
@@ -57,7 +65,7 @@ function getThemeConfig(fontSize: number, contentWidth: 'narrow' | 'medium' | 'w
       'line-height': '1.7 !important',
       'color': 'var(--foreground) !important',
       'background': 'var(--background) !important',
-      'padding': `${getContentPadding(contentWidth)} !important`,
+      'padding': `${padding} !important`,
       'text-align': 'justify !important',
       'hyphens': 'auto !important',
       'word-spacing': '0.05em !important'
@@ -96,107 +104,58 @@ function getThemeConfig(fontSize: number, contentWidth: 'narrow' | 'medium' | 'w
 }
 
 export default function EpubViewer({ data, fileName, filePath, className, fontSize = 16, contentWidth = 'medium' }: EpubViewerProps) {
+  const { epub, shortcuts: { space } } = useTranslation().translations
   const viewerRef = useRef<HTMLDivElement>(null)
-  const [book, setBook] = useState<Book | null>(null)
-  const [rendition, setRendition] = useState<Rendition | null>(null)
-  const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [error, setError] = useState<string | null>(null)
-  const [currentPage, setCurrentPage] = useState<number>(1)
-  const [totalPages, setTotalPages] = useState<number>(0)
-  const [isResizing, setIsResizing] = useState<boolean>(false)
-
-  // Track if initial load is complete to avoid unnecessary resize
-  const isInitialLoadRef = useRef<boolean>(true)
-
-  // Resume reading dialog state
-  const [showResumeDialog, setShowResumeDialog] = useState<boolean>(false)
+  const renditionRef = useRef<Rendition | null>(null)
+  const layout = layouts[contentWidth] ?? layouts.medium
+  const themeRef = useRef({ fontSize, layout })
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<EpubError | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(0)
+  const [isResizing, setIsResizing] = useState(false)
   const [savedProgress, setSavedProgress] = useState<ReadingProgress | null>(null)
-  const pendingCfiRef = useRef<string | null>(null) // 保存待跳转的 CFI
-  const showResumeDialogRef = useRef<boolean>(false) // Ref to track dialog state for closures
+  const showResumeDialogRef = useRef(false)
 
-  // Keep ref in sync with state
-  useEffect(() => {
-    showResumeDialogRef.current = showResumeDialog
-  }, [showResumeDialog])
+  // Keep iframe events from overwriting the saved position while the dialog is open.
+  const updateResumeDialog = useCallback((progress: ReadingProgress | null) => {
+    showResumeDialogRef.current = !!progress
+    setSavedProgress(progress)
+  }, [])
 
-  useEffect(() => {
-    if (!data) {
-      setError('EPUB 文件路径为空')
+  // Disconnect epub.js observers before React removes their iframe.
+  useLayoutEffect(() => {
+    const container = viewerRef.current
+    setIsResizing(false)
+    setTotalPages(0)
+    updateResumeDialog(null)
+    if (!data || !container) {
+      setError({ key: !data ? 'emptyPath' : 'noContainer' })
       setIsLoading(false)
       return
     }
 
-    let isMounted = true
-    let currentRendition: Rendition | null = null
-    let currentBook: Book | null = null
-    let renderWaitTimeout: ReturnType<typeof setTimeout> | null = null
-
-    const wait = (duration: number) =>
-      new Promise<void>((resolve) => {
-        renderWaitTimeout = setTimeout(() => {
-          renderWaitTimeout = null
-          resolve()
-        }, duration)
-      })
+    const controller = new AbortController()
+    const { signal } = controller
+    let book: Book | undefined
+    setIsLoading(true)
+    setError(null)
 
     const loadEpub = async () => {
       try {
-        setIsLoading(true)
-        setError(null)
-        isInitialLoadRef.current = true
-
-        // Fetch the EPUB file
-        let epubData: ArrayBuffer
-        if (data.startsWith('blob:')) {
-          const response = await fetch(data)
-          epubData = await response.arrayBuffer()
-        } else if (data.startsWith('/') || data.match(/^[A-Z]:\\/i)) {
-          const fileUrl = `file://${data.replace(/\\/g, '/')}`
-          const response = await fetch(fileUrl)
-          if (!response.ok) throw new Error(`Failed to load file: ${response.statusText}`)
-          epubData = await response.arrayBuffer()
-        } else {
-          // Handle base64 data (from file dialog)
-          try {
-            const binaryString = atob(data)
-            const bytes = Uint8Array.from(binaryString, c => c.charCodeAt(0))
-            epubData = bytes.buffer
-          } catch {
-            // Fallback: try treating as URL if base64 fails
-            try {
-               const response = await fetch(data)
-               epubData = await response.arrayBuffer()
-            } catch {
-               throw new Error('无法解码 EPUB 数据或加载文件')
-            }
-          }
+        const epubData = await readEpubData(data, signal)
+        if (signal.aborted) return
+        if (!epubData) {
+          setError({ key: 'unreadable' })
+          setIsLoading(false)
+          return
         }
 
-        if (!isMounted) return
+        book = ePub(epubData)
+        await book.ready
+        if (signal.aborted) return
 
-        // Create the book from ArrayBuffer
-        const newBook = ePub(epubData)
-        currentBook = newBook
-
-        // Wait for book to be ready
-        await newBook.ready
-
-        if (!isMounted) return
-
-        setBook(newBook)
-
-        // Wait for viewerRef to be available
-        let renderAttempts = 0
-        while (!viewerRef.current && renderAttempts < 20 && isMounted) {
-          await wait(100)
-          renderAttempts++
-        }
-
-        if (!viewerRef.current) {
-          throw new Error('Viewer container not found after waiting')
-        }
-
-        const newRendition = newBook.renderTo(viewerRef.current, {
+        const newRendition = book.renderTo(container, {
           width: '100%',
           height: '100%',
           spread: 'none',
@@ -205,69 +164,42 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
           manager: 'default',
           allowScriptedContent: true
         })
-
-        currentRendition = newRendition
-
-        if (!isMounted) return
-
-        setRendition(newRendition)
-
-        // Apply Apple Books-like theme before displaying
-        newRendition.themes.default(getThemeConfig(fontSize, contentWidth))
-
-        // Display the book
+        renditionRef.current = newRendition
+        const theme = themeRef.current
+        newRendition.themes.default(getThemeConfig(theme.fontSize, theme.layout.padding))
         await newRendition.display()
+        if (signal.aborted) return
 
-        if (!isMounted) return
+        // epub.js appends character-based locations. They are independent of layout.
+        const locations = await book.locations.generate(1600)
+        if (signal.aborted) return
 
-        // Generate locations for accurate page numbers
-        await newBook.locations.generate(1600)
-
-        if (!isMounted) return
-
-        // Check for saved reading progress before showing content
-        const savedReadingProgress = epubReadingProgress.getProgress(filePath)
-        if (savedReadingProgress && savedReadingProgress.cfi) {
-          setSavedProgress(savedReadingProgress)
-          pendingCfiRef.current = savedReadingProgress.cfi
-          setShowResumeDialog(true)
-        }
-
+        const lastLocation = locations.length - 1
+        const progress = epubReadingProgress.getProgress(filePath)
+        if (progress?.cfi) updateResumeDialog(progress)
         setIsLoading(false)
-        isInitialLoadRef.current = false
 
-        // Listen to location changes
-        newRendition.on('relocated', (location: any) => {
-          if (newBook.locations.total > 0) {
-            const currentLocation = location.start.cfi
-            const currentPage = newBook.locations.locationFromCfi(currentLocation)
-            const totalPages = newBook.locations.total
+        newRendition.on('relocated', ({ start }: Location) => {
+          if (signal.aborted) return
+          if (lastLocation <= 0) {
+            setCurrentPage(start.displayed.page || 1)
+            setTotalPages(start.displayed.total || 1)
+            return
+          }
 
-            setCurrentPage(currentPage || 1)
-            setTotalPages(totalPages)
-
-            // Save reading progress (only if dialog is not showing)
-            if (!showResumeDialogRef.current && currentLocation) {
-              epubReadingProgress.saveProgress(
-                filePath,
-                fileName,
-                currentLocation,
-                currentPage || 1,
-                totalPages
-              )
-            }
-          } else {
-            const current = location.start.displayed.page || 1
-            const total = location.start.displayed.total || 1
-            setCurrentPage(current)
-            setTotalPages(total)
+          // Rendition.located() already looked up the CFI's index.
+          const page = start.location || 1
+          setCurrentPage(page)
+          setTotalPages(lastLocation)
+          if (!showResumeDialogRef.current && start.cfi) {
+            epubReadingProgress.saveProgress(filePath, fileName, start.cfi, page, lastLocation)
           }
         })
 
         // Add keyboard event listener to iframe content
         newRendition.on('keydown', (e: KeyboardEvent) => {
           // Skip if resume dialog is showing
-          if (showResumeDialogRef.current) return
+          if (signal.aborted || showResumeDialogRef.current) return
 
           const key = e.key
           const noModifiers = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
@@ -298,138 +230,65 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
 
           // Last page
           if (key === 'End' && noModifiers) {
-            const spine = newBook.spine as any
-            if (spine && spine.last) {
-              newRendition.display(spine.last().href)
-            }
-            return
+            newRendition.display(newRendition.book.spine.last().href)
           }
         })
-
       } catch (err) {
-        if (!isMounted) return
-
-        const errorMessage = err instanceof Error ? err.message : String(err)
-        setError(`加载 EPUB 失败: ${errorMessage}`)
+        if (signal.aborted) return
+        setError({ key: 'failed', detail: err instanceof Error ? err.message : String(err) })
         setIsLoading(false)
       }
     }
 
-    loadEpub()
+    // Keep decoding out of the synchronous layout effect.
+    const loadTimer = setTimeout(loadEpub, 0)
 
     return () => {
-      isMounted = false
-      if (renderWaitTimeout) {
-        clearTimeout(renderWaitTimeout)
-      }
-      if (currentRendition) {
-        try {
-          currentRendition.destroy()
-        } catch {
-          // ignore cleanup errors
-        }
-      }
-      if (currentBook) {
-        try {
-          currentBook.destroy()
-        } catch {
-          // ignore cleanup errors
-        }
+      clearTimeout(loadTimer)
+      controller.abort()
+      renditionRef.current = null
+      try {
+        // Book.destroy() also tears down its rendition.
+        book?.destroy()
+      } catch {
+        // A partially loaded book may already have released its resources.
       }
     }
-  }, [data])
+  }, [data, fileName, filePath, updateResumeDialog])
 
-  // Re-apply theme when fontSize or contentWidth changes
   useEffect(() => {
+    themeRef.current = { fontSize, layout }
+    const rendition = renditionRef.current
     if (!rendition) return
 
-    rendition.themes.default(getThemeConfig(fontSize, contentWidth))
-  }, [fontSize, contentWidth, rendition])
+    const currentCfi = rendition.location?.start.cfi
+    rendition.themes.default(getThemeConfig(fontSize, layout.padding))
+    if (!currentCfi) return
 
-  // Handle contentWidth and fontSize changes - resize rendition and regenerate locations
-  useEffect(() => {
-    if (!rendition || !book) return
-
-    // Skip resize on initial load (it's already sized correctly)
-    if (isInitialLoadRef.current) {
-      return
-    }
-
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
+    setIsResizing(true)
     let cancelled = false
-    const waitForResize = () =>
-      new Promise<void>((resolve) => {
-        timeoutId = setTimeout(() => {
-          timeoutId = null
-          resolve()
-        }, 150)
-      })
-
-    const handleResize = async () => {
+    const timer = setTimeout(async () => {
+      if (renditionRef.current !== rendition) return
       try {
-        setIsResizing(true)
-
-        // Save current reading position (CFI)
-        const currentLocation = rendition.currentLocation()
-        const currentCfi = currentLocation?.start?.cfi
-
-        // Resize the rendition to fit new container width
-        rendition.resize()
-
-        // Wait a bit for resize to take effect
-        await waitForResize()
-
-        if (cancelled) return
-
-        // Regenerate locations for accurate pagination with new width/fontSize
-        await book.locations.generate(1600)
-
-        if (cancelled) return
-
-        // Restore reading position if we had one
-        if (currentCfi) {
-          await rendition.display(currentCfi)
-        }
-
-        if (!cancelled) {
-          setIsResizing(false)
-        }
+        // epub.js accepts omitted dimensions to preserve the percentage-based size.
+        const responsive: { resize(width?: number, height?: number): void } = rendition
+        responsive.resize()
+        await rendition.display(currentCfi)
       } catch {
-        if (!cancelled) {
-          setIsResizing(false)
-        }
+        // The current chapter can change while a layout update is pending.
+      } finally {
+        if (!cancelled && renditionRef.current === rendition) setIsResizing(false)
       }
-    }
-
-    handleResize()
+    }, 150)
 
     return () => {
       cancelled = true
-      if (timeoutId) {
-        clearTimeout(timeoutId)
-      }
+      clearTimeout(timer)
     }
-  }, [contentWidth, fontSize, rendition, book])
+  }, [fontSize, layout])
 
-  const goToPrev = async () => {
-    if (rendition) {
-      try {
-        await rendition.prev()
-      } catch {
-        // ignore navigation errors
-      }
-    }
-  }
-
-  const goToNext = async () => {
-    if (rendition) {
-      try {
-        await rendition.next()
-      } catch {
-        // ignore navigation errors
-      }
-    }
-  }
+  const goToPrev = () => renditionRef.current?.prev().catch(() => {})
+  const goToNext = () => renditionRef.current?.next().catch(() => {})
 
   // Get shortcuts from context
   const { shortcuts } = useShortcuts()
@@ -443,14 +302,9 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
 
   // Keyboard navigation with configurable shortcuts
   useEffect(() => {
-    if (!rendition) return
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Skip if user is typing in an input or textarea
-      if (isEditableShortcutTarget(e.target)) return
-
-      // Skip if resume dialog is showing
-      if (showResumeDialog) return
+      const rendition = renditionRef.current
+      if (!rendition || showResumeDialogRef.current || isEditableShortcutTarget(e.target)) return
 
       // Previous page shortcuts
       if (
@@ -482,41 +336,29 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
       }
 
       // Last page
-      if (matchesShortcut(e, 'reading-last-page') && book) {
+      if (matchesShortcut(e, 'reading-last-page')) {
         e.preventDefault()
-        const spine = book.spine as any
-        if (spine && spine.last) {
-          rendition.display(spine.last().href)
-        }
-        return
+        rendition.display(rendition.book.spine.last().href)
       }
     }
 
     // Add event listener with passive: false to allow preventDefault
     window.addEventListener('keydown', handleKeyDown, { passive: false })
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [rendition, book, matchesShortcut, showResumeDialog])
+  }, [matchesShortcut])
 
   // Handle resume reading - jump to saved position
-  const handleResumeReading = useCallback(async () => {
-    if (rendition && pendingCfiRef.current) {
+  const handleResumeReading = async () => {
+    const rendition = renditionRef.current
+    if (rendition && savedProgress) {
       try {
-        await rendition.display(pendingCfiRef.current)
+        await rendition.display(savedProgress.cfi)
       } catch {
         // ignore navigation errors
       }
     }
-    setShowResumeDialog(false)
-    setSavedProgress(null)
-    pendingCfiRef.current = null
-  }, [rendition])
-
-  // Handle start over - stay at beginning
-  const handleStartOver = useCallback(() => {
-    setShowResumeDialog(false)
-    setSavedProgress(null)
-    pendingCfiRef.current = null
-  }, [])
+    if (renditionRef.current === rendition) updateResumeDialog(null)
+  }
 
   return (
     <div className={`flex flex-col h-full ${className}`}>
@@ -527,7 +369,7 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
           size="sm"
           onClick={goToPrev}
           className="size-7 p-0"
-          title="上一页 (← / PageUp / K / Shift+Space)"
+          title={`${epub.previousPage} (← / PageUp / K / Shift+${space})`}
           disabled={isLoading || !!error}
         >
           <ChevronLeft className="size-4" />
@@ -549,7 +391,7 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
           size="sm"
           onClick={goToNext}
           className="size-7 p-0"
-          title="下一页 (→ / PageDown / J / Space)"
+          title={`${epub.nextPage} (→ / PageDown / J / ${space})`}
           disabled={isLoading || !!error}
         >
           <ChevronRight className="size-4" />
@@ -568,7 +410,7 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
             justifyContent: 'center',
             alignItems: 'center',
             width: '100%',
-            maxWidth: getMaxWidth(contentWidth)
+            maxWidth: layout.maxWidth
           }}
         />
 
@@ -577,13 +419,13 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
           <div className="absolute inset-0 flex items-center justify-center bg-background/95 z-50">
             <div className="text-center p-8 max-w-md">
               <div className="inline-block animate-spin rounded-full size-8 border-b-2 border-primary mb-4"></div>
-              <div className="text-muted-foreground text-sm mb-2">正在加载 EPUB…</div>
+              <div className="text-muted-foreground text-sm mb-2">{epub.loading}</div>
               <div className="text-xs text-muted-foreground mb-3">
                 <BookOpen className="inline size-4 mr-1" />
                 {fileName}
               </div>
               <div className="text-xs text-muted-foreground/70 italic">
-                正在生成精确页码，大型书籍可能需要几秒钟
+                {epub.paginating}
               </div>
             </div>
           </div>
@@ -594,7 +436,7 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
           <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-40">
             <div className="text-center p-6">
               <div className="inline-block animate-spin rounded-full size-6 border-b-2 border-primary mb-3"></div>
-              <div className="text-muted-foreground text-sm">正在调整布局...</div>
+              <div className="text-muted-foreground text-sm">{epub.adjusting}</div>
             </div>
           </div>
         )}
@@ -603,14 +445,14 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
         {error && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/95 z-50">
             <div className="text-center p-8 max-w-2xl">
-              <div className="text-red-500 text-lg mb-2">EPUB 加载错误</div>
-              <div className="text-muted-foreground text-sm mb-4">{error}</div>
+              <div className="text-red-500 text-lg mb-2">{epub.errorTitle}</div>
+              <div className="text-muted-foreground text-sm mb-4">{epub.errors[error.key]} {error.detail}</div>
               <div className="text-xs text-muted-foreground mb-4">
-                <div>文件名: {fileName}</div>
-                <div>文件路径: {filePath}</div>
+                <div>{epub.fileName} {fileName}</div>
+                <div>{epub.filePath} {filePath}</div>
               </div>
               <Button onClick={() => window.location.reload()} className="mt-4">
-                重新加载
+                {epub.reload}
               </Button>
             </div>
           </div>
@@ -619,9 +461,9 @@ export default function EpubViewer({ data, fileName, filePath, className, fontSi
 
       {/* Resume Reading Dialog */}
       <ResumeReadingDialog
-        isOpen={showResumeDialog}
+        isOpen={!!savedProgress}
         onResume={handleResumeReading}
-        onStartOver={handleStartOver}
+        onStartOver={() => updateResumeDialog(null)}
         progress={savedProgress}
       />
     </div>

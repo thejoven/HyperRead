@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { resolvePath } from '@/utils/path'
+import { useT } from '@/lib/i18n'
 import type { FileData } from '@/types/file'
 
 interface UseFileNavigationOptions {
@@ -18,13 +19,15 @@ export function useFileNavigation({
   setFileData,
   openTabWithData
 }: UseFileNavigationOptions): UseFileNavigationReturn {
+  const t = useT()
 
   const handleFileNavigation = useCallback(async (targetPath: string, currentPath?: string) => {
+    let resolvedPath = targetPath
     try {
       setLoading(true)
 
       // Resolve the target file path
-      const resolvedPath = resolvePath(targetPath, currentPath)
+      resolvedPath = resolvePath(targetPath, currentPath)
 
       console.log('File navigation details:', {
         targetPath,
@@ -37,32 +40,22 @@ export function useFileNavigation({
       if (window.electronAPI?.readFile) {
         const newFileData = await window.electronAPI.readFile(resolvedPath)
 
-        if (newFileData) {
-          openTabWithData(newFileData)
-          setFileData(newFileData)
-          console.log('Successfully navigated to:', resolvedPath)
-        } else {
-          console.error('Failed to read file:', resolvedPath)
-
-          // Check if it's a path resolution issue
-          const isCurrentPathAbsolute = currentPath && (currentPath.startsWith('/') || currentPath.includes(':\\'))
-          if (!isCurrentPathAbsolute) {
-            toast.error(`无法跳转到文件: ${targetPath}\n\n原因: 当前文件路径不是绝对路径，无法进行相对路径解析。\n\n请通过文件对话框重新打开此文件以启用内部链接功能。`)
-          } else {
-            toast.error(`无法打开文件: ${resolvedPath}`)
-          }
-        }
+        if (!newFileData) throw new Error('No document returned')
+        openTabWithData(newFileData)
+        setFileData(newFileData)
+        console.log('Successfully navigated to:', resolvedPath)
       } else {
         console.error('electronAPI.readFile not available')
-        toast.error('文件读取功能不可用')
+        toast.error(t('ui.messages.fileReadingUnavailable'))
       }
     } catch (error) {
       console.error('File navigation error:', error)
-      toast.error(`文件跳转失败: ${error instanceof Error ? error.message : '未知错误'}`)
+      const isAbsolute = resolvedPath.startsWith('/') || /^[a-z]:[\\/]/i.test(resolvedPath)
+      toast.error(t(isAbsolute ? 'ui.messages.linkFailed' : 'ui.messages.relativeLinkFailed', { path: resolvedPath }))
     } finally {
       setLoading(false)
     }
-  }, [setLoading, setFileData, openTabWithData])
+  }, [setLoading, setFileData, openTabWithData, t])
 
   return { handleFileNavigation }
 }

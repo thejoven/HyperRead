@@ -5,32 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search, RotateCcw, Download, Upload, Edit2, Power, PowerOff } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
+import { formatShortcutKeys } from '@/lib/shortcut-labels'
 import { useShortcuts, ShortcutConfig, ShortcutCategory } from '@/contexts/ShortcutContext'
 import ShortcutRecorder from './ShortcutRecorder'
 import ShortcutConflictDialog from './ShortcutConflictDialog'
 import { toast } from 'sonner'
-
-// 格式化按键名称
-function formatKey(key: string): string {
-  const keyMap: Record<string, string> = {
-    'cmd': 'Cmd',
-    'ctrl': 'Ctrl',
-    'alt': 'Alt',
-    'shift': 'Shift',
-    ' ': 'Space',
-    'space': 'Space',
-    'arrowup': '↑',
-    'arrowdown': '↓',
-    'arrowleft': '←',
-    'arrowright': '→',
-    'escape': 'Esc',
-    'backspace': '⌫',
-    'delete': '⌦',
-    'enter': '↵',
-    'tab': '⇥'
-  }
-  return keyMap[key.toLowerCase()] || key.toUpperCase()
-}
 
 export default function ShortcutSettings() {
   const { t } = useTranslation()
@@ -79,7 +58,8 @@ export default function ShortcutSettings() {
       filtered = filtered.filter(s => {
         const description = t(s.description).toLowerCase()
         const keysStr = s.keys.join(' ').toLowerCase()
-        return description.includes(query) || keysStr.includes(query)
+        return description.includes(query) || keysStr.includes(query) ||
+          formatShortcutKeys(s.keys, t).toLowerCase().includes(query)
       })
     }
 
@@ -227,6 +207,7 @@ export default function ShortcutSettings() {
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             type="text"
+            aria-label={t('shortcuts.searchPlaceholder')}
             placeholder={t('shortcuts.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -403,55 +384,13 @@ function ShortcutItem({ shortcut, onEdit, onReset, onToggle, t }: ShortcutItemPr
           </p>
           {isModified && (
             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">
-              Modified
+              {t('shortcuts.modified')}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2 mt-1">
-          <div className="inline-flex items-center gap-1 px-2 py-1 rounded bg-muted/60 border border-border/20">
-            {shortcut.keys.map((keyCombo, index) => {
-              // 检查是否包含空格（双击）或+（组合键）
-              const hasSpace = keyCombo.includes(' ')
-              const hasPlus = keyCombo.includes('+')
-
-              if (hasSpace) {
-                // 双击情况，用空格分隔显示
-                const keys = keyCombo.split(' ')
-                return (
-                  <span key={index} className="text-xs font-mono font-semibold">
-                    {keys.map((k, i) => (
-                      <span key={i}>
-                        {formatKey(k)}
-                        {i < keys.length - 1 && ' '}
-                      </span>
-                    ))}
-                    {index < shortcut.keys.length - 1 && <span className="mx-1 text-muted-foreground">/</span>}
-                  </span>
-                )
-              } else if (hasPlus) {
-                // 组合键情况，用+分隔显示
-                const keys = keyCombo.split('+')
-                return (
-                  <span key={index} className="text-xs font-mono font-semibold">
-                    {keys.map((k, i) => (
-                      <span key={i}>
-                        {formatKey(k)}
-                        {i < keys.length - 1 && <span className="mx-0.5 text-muted-foreground">+</span>}
-                      </span>
-                    ))}
-                    {index < shortcut.keys.length - 1 && <span className="mx-1 text-muted-foreground">/</span>}
-                  </span>
-                )
-              } else {
-                // 单个键
-                return (
-                  <span key={index} className="text-xs font-mono font-semibold">
-                    {formatKey(keyCombo)}
-                    {index < shortcut.keys.length - 1 && <span className="mx-1 text-muted-foreground">/</span>}
-                  </span>
-                )
-              }
-            })}
+          <div className="inline-flex items-center px-2 py-1 rounded bg-muted/60 border border-border/20 text-xs font-mono font-semibold">
+            {formatShortcutKeys(shortcut.keys, t)}
           </div>
         </div>
       </div>
@@ -462,7 +401,7 @@ function ShortcutItem({ shortcut, onEdit, onReset, onToggle, t }: ShortcutItemPr
           size="sm"
           onClick={() => onToggle(shortcut.id, !shortcut.enabled)}
           className="size-7 p-0 macos-button"
-          title={shortcut.enabled ? t('shortcuts.disabled') : t('shortcuts.enabled')}
+          title={shortcut.enabled ? t('shortcuts.disable') : t('shortcuts.enable')}
         >
           {shortcut.enabled ? (
             <Power className="size-3.5 text-green-600" />

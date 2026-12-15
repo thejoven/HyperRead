@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { useTranslation } from '@/lib/i18n'
 import type { RegisteredSidebarPanel } from '@/lib/plugins/types'
 
 interface Props {
@@ -13,7 +14,10 @@ interface Props {
  * any vanilla JS / DOM API to build its UI inside it.
  */
 export default function PluginSidebarPanel({ panel }: Props) {
+  const { currentLanguage } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
+  // Legacy panels may keep unsaved form state only in the DOM.
+  const renderLanguage = panel.titleLocales ? currentLanguage : undefined
 
   useEffect(() => {
     const el = containerRef.current
@@ -23,13 +27,14 @@ export default function PluginSidebarPanel({ panel }: Props) {
     return () => {
       cleanup?.()
       // Clear leftover DOM so a re-mount starts fresh
-      if (el) el.innerHTML = ''
+      el.innerHTML = ''
     }
-  }, [panel.id]) // re-run only when the panel id changes (different plugin selected)
+  }, [panel, renderLanguage])
 
   return (
     <div
       ref={containerRef}
+      lang={currentLanguage}
       className="h-full w-full overflow-auto"
       data-plugin-panel={panel.id}
     />

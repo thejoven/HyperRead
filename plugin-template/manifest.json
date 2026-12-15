@@ -6,6 +6,9 @@
   "apiVersion": 1,
   "author": "Your Name",
   "description": "Displays word count in the status bar",
+  "locales": {
+    "zh": { "name": "字数统计", "description": "在状态栏显示当前文档的字数和字符数。" }
+  },
   "main": "main.js",
   "permissions": ["ui:statusBar", "events:document"]
 }

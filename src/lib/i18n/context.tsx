@@ -1,14 +1,13 @@
 'use client'
 
-import React, { createContext, use, useEffect, useState, ReactNode } from 'react'
+import { createContext, use, useLayoutEffect, useState, type ReactNode } from 'react'
 import {
   LanguageContextType,
   SUPPORTED_LANGUAGES,
   DEFAULT_LANGUAGE,
-  LANGUAGE_STORAGE_KEY,
-  Translations
+  LANGUAGE_STORAGE_KEY
 } from './types'
-import { locales, SupportedLocale } from './locales'
+import { locales, type SupportedLocale } from './locales'
 
 // 创建语言上下文
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
@@ -27,22 +26,24 @@ function interpolate(template: string, params: Record<string, string | number> =
   })
 }
 
+function isSupportedLocale(locale: string): locale is SupportedLocale {
+  return Object.hasOwn(locales, locale)
+}
+
 interface LanguageProviderProps {
   children: ReactNode
 }
 
 export function LanguageProvider({ children }: LanguageProviderProps) {
-  const [currentLanguage, setCurrentLanguage] = useState<string>(DEFAULT_LANGUAGE)
-  const [translations, setTranslations] = useState<Translations>(locales[DEFAULT_LANGUAGE as SupportedLocale])
-
-  // 初始化语言设置
-  useEffect(() => {
-    const savedLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY)
-    if (savedLanguage && locales[savedLanguage as SupportedLocale]) {
-      setCurrentLanguage(savedLanguage)
-      setTranslations(locales[savedLanguage as SupportedLocale])
-    }
-  }, [])
+  const [currentLanguage, setCurrentLanguage] = useState<SupportedLocale>(() => {
+    const saved = typeof window !== 'undefined' && localStorage.getItem(LANGUAGE_STORAGE_KEY)
+    return saved && isSupportedLocale(saved) ? saved : DEFAULT_LANGUAGE
+  })
+  const translations = locales[currentLanguage]
+  useLayoutEffect(() => {
+    document.documentElement.lang = currentLanguage
+    window.electronAPI?.setLanguage?.(currentLanguage)
+  }, [currentLanguage])
 
   // 翻译函数
   const t = (key: string, params?: Record<string, string | number>): string => {
@@ -52,9 +53,8 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
   // 切换语言函数
   const changeLanguage = (locale: string) => {
-    if (locales[locale as SupportedLocale]) {
+    if (isSupportedLocale(locale)) {
       setCurrentLanguage(locale)
-      setTranslations(locales[locale as SupportedLocale])
       localStorage.setItem(LANGUAGE_STORAGE_KEY, locale)
     } else {
       console.warn(`Language '${locale}' is not supported`)

@@ -1,8 +1,11 @@
 import type { FileData } from './file'
 import type { FileInfo, DirectoryData } from './directory'
+import type { PluginManifest } from '@/lib/plugins/types'
 
 export interface ReadImageResult {
   success: boolean
+  code?: 'notFound' | 'unsupported'
+  extension?: string
   dataUrl?: string
   mimeType?: string
   size?: number
@@ -10,10 +13,9 @@ export interface ReadImageResult {
   error?: string
 }
 
-export interface PluginInstallResult {
-  success: boolean
-  manifest: any
-}
+export type PluginInstallResult =
+  | { success: true; manifest: PluginManifest }
+  | { success: false; error: 'invalidManifest' | 'missingId' | 'missingMain' | 'missingEntry' }
 
 export interface DefaultDocumentAppAssociation {
   extension: string
@@ -43,12 +45,13 @@ export interface PluginElectronAPI {
   saveData: (pluginId: string, data: Record<string, unknown>) => Promise<void>
   getSettings: (pluginId: string) => Promise<Record<string, unknown>>
   saveSettings: (pluginId: string, settings: Record<string, unknown>) => Promise<void>
-  openZipDialog: () => Promise<string | null>
+  openZipDialog: (labels?: { title: string; filterName: string }) => Promise<string | null>
   installZip: (zipPath: string) => Promise<PluginInstallResult>
   uninstall: (pluginId: string) => Promise<void>
 }
 
 export interface ElectronAPI {
+  setLanguage?: (language: string) => void
   readFile: (filePath: string) => Promise<FileData>
   openFileDialog: () => Promise<FileData | null>
   openDirectoryDialog: () => Promise<DirectoryData | null>

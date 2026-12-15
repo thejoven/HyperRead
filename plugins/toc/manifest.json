@@ -5,6 +5,12 @@
   "apiVersion": 1,
   "author": "HyperRead",
   "description": "在侧边栏展示 Markdown 文档的目录树，点击标题快速跳转",
+  "locales": {
+    "en": {
+      "name": "Table of Contents",
+      "description": "Browse Markdown headings in the sidebar and click a heading to jump to it."
+    }
+  },
   "main": "main.js",
   "styles": "styles.css",
   "permissions": ["ui:sidebar", "events:document"]

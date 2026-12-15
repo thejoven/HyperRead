@@ -2,10 +2,64 @@
 // 文档助手插件 — 演示 registerSidebarPanel + document:open 事件读取文档内容
 // 注意：本插件不依赖外部 AI API，完全本地运行（简单关键词摘要）
 
+const labels = {
+  zh: {
+    title: '文档助手',
+    command: '打开文档助手面板',
+    empty: '请先打开一篇文档<br>助手将自动分析文档内容',
+    stats: '文档统计',
+    file: '文件名',
+    type: '文件类型',
+    characters: '字符数',
+    chinese: '汉字数',
+    words: '英文单词',
+    paragraphs: '段落数',
+    readingTime: '预计阅读',
+    minutes: '分钟',
+    keywords: '关键词',
+    hint: '已结合标题与正文频率提取，点击关键词可直接搜索相关段落',
+    heading: '来自标题，点击搜索',
+    occurrences: count => `正文中出现 ${count} 次，点击搜索`,
+    summary: '摘要',
+    searchTitle: '文档内搜索',
+    placeholder: '输入关键词，在文档中查找相关段落…',
+    search: '搜索',
+    emptyResult: '未找到相关内容',
+    results: count => `找到 ${count} 个相关段落`
+  },
+  en: {
+    title: 'Document Assistant',
+    command: 'Open Document Assistant',
+    empty: 'Open a document to see its analysis.',
+    stats: 'Document Statistics',
+    file: 'File name',
+    type: 'File type',
+    characters: 'Characters',
+    chinese: 'Chinese characters',
+    words: 'English words',
+    paragraphs: 'Paragraphs',
+    readingTime: 'Reading time',
+    minutes: 'min',
+    keywords: 'Keywords',
+    hint: 'Keywords come from headings and frequently used terms. Select one to find related paragraphs.',
+    heading: 'From a heading. Click to search.',
+    occurrences: count => `Appears ${count === 1 ? 'once' : count + ' times'} in the text. Click to search.`,
+    summary: 'Summary',
+    searchTitle: 'Search Document',
+    placeholder: 'Enter keywords to find related paragraphs…',
+    search: 'Search',
+    emptyResult: 'No matching paragraphs',
+    results: count => `${count} matching ${count === 1 ? 'paragraph' : 'paragraphs'}`
+  }
+}
+
 export default {
   async onload(api) {
     let currentDoc = null
     let panelEl = null
+    // Keep the query and last submitted result when the app remounts a translated panel.
+    let draft = ''
+    let submitted = ''
     const ENGLISH_STOP_WORDS = new Set([
       'the', 'and', 'for', 'with', 'from', 'this', 'that', 'into', 'your', 'you', 'are',
       'was', 'were', 'have', 'has', 'had', 'not', 'but', 'can', 'will', 'would', 'should',
@@ -24,20 +78,20 @@ export default {
     currentDoc = api.getActiveDocument()
 
     // --- 监听文档打开事件 ---
-    api.on('document:open', (fileData) => {
+    function setDocument(fileData) {
+      draft = ''
+      submitted = ''
       currentDoc = fileData
       if (panelEl) renderContent(panelEl)
-    })
-
-    api.on('document:close', () => {
-      currentDoc = null
-      if (panelEl) renderContent(panelEl)
-    })
+    }
+    api.on('document:open', setDocument)
+    api.on('document:close', () => setDocument(null))
 
     // --- 注册侧边栏面板 ---
     api.registerSidebarPanel({
       id: 'doc-assistant-panel',
-      title: '文档助手',
+      title: labels.zh.title,
+      titleLocales: { en: labels.en.title },
       icon: '🔍',
       render(container) {
         panelEl = container
@@ -49,7 +103,8 @@ export default {
 
     api.addCommand({
       id: 'open-panel',
-      name: '打开文档助手面板',
+      name: labels.zh.command,
+      nameLocales: { en: labels.en.command },
       callback() {
         api.log('文档助手面板已通过命令触发')
       }
@@ -57,6 +112,8 @@ export default {
 
     // --- 渲染面板内容（纯 DOM） ---
     function renderContent(el) {
+      const lang = (el.lang || document.documentElement.lang).startsWith('zh') ? 'zh' : 'en'
+      const copy = labels[lang]
       el.innerHTML = ''
 
       const style = document.createElement('style')
@@ -94,13 +151,13 @@ export default {
 
       const title = document.createElement('div')
       title.className = 'da-title'
-      title.innerHTML = '🔍 文档助手'
+      title.textContent = '🔍 ' + copy.title
       root.appendChild(title)
 
       if (!currentDoc) {
         const empty = document.createElement('div')
         empty.className = 'da-empty'
-        empty.innerHTML = '请先打开一篇文档<br>助手将自动分析文档内容'
+        empty.innerHTML = copy.empty
         root.appendChild(empty)
         el.appendChild(root)
         return
@@ -115,15 +172,15 @@ export default {
       // --- 统计信息 ---
       const statsSection = document.createElement('div')
       statsSection.className = 'da-section'
-      statsSection.innerHTML = `<div class="da-section-title">📊 文档统计</div>`
+      statsSection.innerHTML = `<div class="da-section-title">📊 ${copy.stats}</div>`
       const statRows = [
-        ['文件名', currentDoc.fileName],
-        ['文件类型', currentDoc.fileType?.toUpperCase() ?? '—'],
-        ['字符数', stats.chars.toLocaleString()],
-        ['汉字数', stats.chinese.toLocaleString()],
-        ['英文单词', stats.words.toLocaleString()],
-        ['段落数', stats.paragraphs.toLocaleString()],
-        ['预计阅读', stats.readTime + ' 分钟'],
+        [copy.file, currentDoc.fileName],
+        [copy.type, currentDoc.fileType?.toUpperCase() ?? '—'],
+        [copy.characters, stats.chars.toLocaleString(lang)],
+        [copy.chinese, stats.chinese.toLocaleString(lang)],
+        [copy.words, stats.words.toLocaleString(lang)],
+        [copy.paragraphs, stats.paragraphs.toLocaleString(lang)],
+        [copy.readingTime, stats.readTime.toLocaleString(lang) + ' ' + copy.minutes],
       ]
       for (const [label, value] of statRows) {
         const row = document.createElement('div')
@@ -144,10 +201,10 @@ export default {
       if (stats.keywords.length > 0) {
         const kwSection = document.createElement('div')
         kwSection.className = 'da-section'
-        kwSection.innerHTML = `<div class="da-section-title">🏷 关键词</div>`
+        kwSection.innerHTML = `<div class="da-section-title">🏷 ${copy.keywords}</div>`
         const hint = document.createElement('div')
         hint.className = 'da-keyword-hint'
-        hint.textContent = '已结合标题与正文频率提取，点击关键词可直接搜索相关段落'
+        hint.textContent = copy.hint
         const kwList = document.createElement('div')
         kwList.className = 'da-keywords'
         for (const kw of stats.keywords) {
@@ -155,12 +212,11 @@ export default {
           tag.type = 'button'
           tag.className = `da-keyword${kw.source === 'heading' ? ' da-keyword-heading' : ''}`
           tag.textContent = kw.text
-          tag.title = kw.source === 'heading'
-            ? '来自标题，点击搜索'
-            : `正文中出现 ${kw.count} 次，点击搜索`
+          tag.title = kw.source === 'heading' ? copy.heading : copy.occurrences(kw.count)
           tag.addEventListener('click', () => {
             if (!textarea) return
-            textarea.value = kw.text
+            draft = kw.text
+            textarea.value = draft
             runSearch(kw.text)
           })
           kwList.appendChild(tag)
@@ -174,23 +230,26 @@ export default {
       if (stats.summary) {
         const sumSection = document.createElement('div')
         sumSection.className = 'da-section'
-        sumSection.innerHTML = `<div class="da-section-title">📝 摘要</div><div class="da-summary">${escHtml(stats.summary)}</div>`
+        sumSection.innerHTML = `<div class="da-section-title">📝 ${copy.summary}</div><div class="da-summary">${escHtml(stats.summary)}</div>`
         root.appendChild(sumSection)
       }
 
       // --- 简单问答（全文搜索） ---
       const qaSection = document.createElement('div')
       qaSection.className = 'da-section'
-      qaSection.innerHTML = `<div class="da-section-title">💬 文档内搜索</div>`
+      qaSection.innerHTML = `<div class="da-section-title">💬 ${copy.searchTitle}</div>`
       const qaInner = document.createElement('div')
       qaInner.className = 'da-qa'
       textarea = document.createElement('textarea')
       textarea.className = 'da-input'
       textarea.rows = 2
-      textarea.placeholder = '输入关键词，在文档中查找相关段落…'
+      textarea.placeholder = copy.placeholder
+      textarea.setAttribute('aria-label', copy.searchTitle)
+      textarea.value = draft
+      textarea.addEventListener('input', () => { draft = textarea.value })
       const btn = document.createElement('button')
       btn.className = 'da-btn'
-      btn.textContent = '搜索'
+      btn.textContent = copy.search
       answer = document.createElement('div')
       answer.className = 'da-answer'
       answer.style.display = 'none'
@@ -198,10 +257,12 @@ export default {
       runSearch = (query = textarea.value) => {
         const q = query.trim()
         if (!q) return
+        submitted = q
         const result = searchInDoc(content, q)
         answer.style.display = 'block'
-        answer.innerHTML = renderSearchResults(result, q)
+        answer.innerHTML = renderSearchResults(result, q, copy)
       }
+      if (submitted) runSearch(submitted)
 
       btn.addEventListener('click', () => {
         runSearch()
@@ -274,10 +335,10 @@ export default {
         .slice(0, 5)
     }
 
-    function renderSearchResults(results, query) {
-      if (results.length === 0) return '<em>未找到相关内容</em>'
+    function renderSearchResults(results, query, copy) {
+      if (results.length === 0) return `<em>${copy.emptyResult}</em>`
 
-      const count = `<div class="da-result-count">找到 ${results.length} 个相关段落</div>`
+      const count = `<div class="da-result-count">${copy.results(results.length)}</div>`
       const items = results
         .map(result => `<div class="da-result">${highlightText(result.text, query)}</div>`)
         .join('')

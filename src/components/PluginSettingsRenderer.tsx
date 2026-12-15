@@ -1,7 +1,10 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { useTranslation } from '@/lib/i18n'
+import { pluginDisplayInfo } from '@/lib/plugins/display'
 import type { PluginRecord } from '@/lib/plugins/types'
 import { usePlugins } from '@/contexts/PluginContext'
 
@@ -12,46 +15,38 @@ interface PluginSettingsRendererProps {
 
 export default function PluginSettingsRenderer({ plugin, onUninstalled }: PluginSettingsRendererProps) {
   const { isEnabled, enablePlugin, disablePlugin, settingsPanels } = usePlugins()
+  const { currentLanguage, t, translations } = useTranslation()
+  const copy = translations.settings.plugins
+  const { name, description } = pluginDisplayInfo(plugin.manifest, currentLanguage)
   const [toggling, setToggling] = useState(false)
   const [uninstalling, setUninstalling] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const settingsContainerRef = useRef<HTMLDivElement>(null)
-  const cleanupRef = useRef<(() => void) | void>(undefined)
 
   const enabled = isEnabled(plugin.manifest.id)
   const busy = toggling || plugin.state === 'LOADING' || plugin.state === 'UNLOADING'
   const isBundled = plugin.manifest.bundled === true
 
-  // Find settings panels for this plugin
-  const pluginSettingsPanels = settingsPanels.filter(p => p.pluginId === plugin.manifest.id)
-  const hasSettings = pluginSettingsPanels.length > 0
+  const panel = settingsPanels.find(p => p.pluginId === plugin.manifest.id)
+  const renderLanguage = panel?.titleLocales ? currentLanguage : undefined
 
   // Render the first settings panel into the container when showSettings becomes true
   useEffect(() => {
-    if (!showSettings || !settingsContainerRef.current || pluginSettingsPanels.length === 0) return
-
-    const panel = pluginSettingsPanels[0]
     const container = settingsContainerRef.current
-    container.innerHTML = ''
+    if (!showSettings || !container || !panel) return
 
     const cleanup = panel.render(container)
-    cleanupRef.current = cleanup
 
     return () => {
-      if (typeof cleanupRef.current === 'function') {
-        cleanupRef.current()
-        cleanupRef.current = undefined
-      }
-      if (container) container.innerHTML = ''
+      if (typeof cleanup === 'function') cleanup()
+      container.replaceChildren()
     }
-  }, [showSettings, pluginSettingsPanels.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showSettings, panel, renderLanguage])
 
   // Cleanup when settings panel is removed (plugin disabled)
   useEffect(() => {
-    if (showSettings && pluginSettingsPanels.length === 0) {
-      setShowSettings(false)
-    }
-  }, [pluginSettingsPanels.length, showSettings])
+    if (!panel) setShowSettings(false)
+  }, [panel])
 
   const handleToggle = async () => {
     setToggling(true)
@@ -67,7 +62,7 @@ export default function PluginSettingsRenderer({ plugin, onUninstalled }: Plugin
   }
 
   const handleUninstall = async () => {
-    if (!confirm(`确定要卸载插件 "${plugin.manifest.name}" 吗？`)) return
+    if (!confirm(t('settings.plugins.confirmUninstall', { name }))) return
     setUninstalling(true)
     try {
       if (enabled) await disablePlugin(plugin.manifest.id)
@@ -75,6 +70,7 @@ export default function PluginSettingsRenderer({ plugin, onUninstalled }: Plugin
       onUninstalled()
     } catch (e) {
       console.error('Uninstall failed:', e)
+      toast.error(t('settings.plugins.uninstallFailed', { name }))
     } finally {
       setUninstalling(false)
     }
@@ -95,31 +91,36 @@ export default function PluginSettingsRenderer({ plugin, onUninstalled }: Plugin
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-medium">{plugin.manifest.name}</span>
+              <span className="text-sm font-medium break-words">{name}</span>
               <span className="text-xs text-muted-foreground">v{plugin.manifest.version}</span>
               <span className={`text-xs ${stateColor[plugin.state] ?? 'text-muted-foreground'}`}>
-                {plugin.state.toLowerCase()}
+                {copy.states[plugin.state]}
               </span>
             </div>
-            {plugin.manifest.description && (
-              <p className="text-xs text-muted-foreground mt-0.5">{plugin.manifest.description}</p>
+            {description && (
+              <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
             )}
             {plugin.manifest.author && (
-              <p className="text-xs text-muted-foreground">by {plugin.manifest.author}</p>
+              <p className="text-xs text-muted-foreground">{t('settings.plugins.author', { author: plugin.manifest.author })}</p>
             )}
-            {plugin.error && (
-              <p className="text-xs text-red-500 mt-1 break-all">{plugin.error}</p>
+            {plugin.errorCode ? (
+              <p className="text-xs text-red-500 mt-1">{copy.loadErrors[plugin.errorCode]}</p>
+            ) : plugin.error && (
+              <details className="text-xs text-red-500 mt-1 break-all">
+                <summary>{copy.loadErrors.details}</summary>
+                {plugin.error}
+              </details>
             )}
           </div>
           <div className="flex gap-1.5 flex-shrink-0">
-            {hasSettings && enabled && (
+            {panel && enabled && (
               <Button
                 variant={showSettings ? 'secondary' : 'outline'}
                 size="sm"
                 onClick={() => setShowSettings(v => !v)}
                 className="h-7 px-3 text-xs"
               >
-                设置
+                {t('ui.buttons.settings')}
               </Button>
             )}
             <Button
@@ -129,7 +130,7 @@ export default function PluginSettingsRenderer({ plugin, onUninstalled }: Plugin
               disabled={busy || uninstalling}
               className="h-7 px-3 text-xs"
             >
-              {toggling ? '处理中...' : enabled ? '禁用' : '启用'}
+              {toggling ? copy.processing : enabled ? copy.disable : copy.enable}
             </Button>
             {!isBundled && (
               <Button
@@ -139,7 +140,7 @@ export default function PluginSettingsRenderer({ plugin, onUninstalled }: Plugin
                 disabled={busy || uninstalling}
                 className="h-7 px-2 text-xs text-muted-foreground hover:text-red-500"
               >
-                {uninstalling ? '...' : '卸载'}
+                {uninstalling ? copy.uninstalling : copy.uninstall}
               </Button>
             )}
           </div>
@@ -147,9 +148,9 @@ export default function PluginSettingsRenderer({ plugin, onUninstalled }: Plugin
       </div>
 
       {/* Settings panel container */}
-      {showSettings && hasSettings && (
+      {showSettings && panel && (
         <div className="border-t border-border/20 p-3">
-          <div ref={settingsContainerRef} />
+          <div ref={settingsContainerRef} lang={currentLanguage} />
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 "use client";
+import { useEditorCopy } from "../lib/locale";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { DOMDProvider } from "@do-md/react";
@@ -14,6 +15,7 @@ import { Editor } from "./editor";
 import { UrlModal } from "./url-modal";
 
 export function EditorApp() {
+    const copy = useEditorCopy();
     const searchParams = useSearchParams();
 
     // Initial state is always null/null so SSR (`output: "export"`) and the
@@ -133,7 +135,7 @@ export function EditorApp() {
             {dragging ? (
                 <div className="fixed inset-0 z-20 flex items-center justify-center bg-accent/90 pointer-events-none">
                     <div className="text-lg font-medium text-accent-content">
-                        Release to open
+                        {copy.drop}
                     </div>
                 </div>
             ) : null}
@@ -141,7 +143,7 @@ export function EditorApp() {
             <DOMDProvider
                 key={version}
                 editable={true}
-                placeholder="Start writing Markdown..."
+                placeholder={copy.placeholder}
                 initMd={content}
                 imageLoader={loadImage}
                 codeTokenizer={electronHost ? undefined : codeTokenizer}

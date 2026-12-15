@@ -5,5 +5,15 @@
   "apiVersion": 1,
   "author": "HyperRead",
   "description": "AI 驱动的文档问答助手，支持自定义 API 端点和角色",
-  "main": "main.js"
+  "main": "main.js",
+  "locales": {
+    "zh": {
+      "name": "AI 助手",
+      "description": "AI 驱动的文档问答助手，支持自定义 API 端点和角色"
+    },
+    "en": {
+      "name": "AI Assistant",
+      "description": "Ask questions about documents using a custom API endpoint and assistant roles."
+    }
+  }
 }

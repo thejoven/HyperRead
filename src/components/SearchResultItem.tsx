@@ -2,6 +2,7 @@
 
 import { memo, useCallback } from 'react'
 import { SearchMatch } from '@/lib/search/search-engine'
+import { useT } from '@/lib/i18n'
 
 interface SearchResultItemProps {
   match: SearchMatch
@@ -11,6 +12,7 @@ interface SearchResultItemProps {
 }
 
 export default memo(function SearchResultItem({ match, index, isActive, onSelect }: SearchResultItemProps) {
+  const t = useT()
   const { lineNumber, lineContent, matchStart, matchEnd, beforeContext, afterContext } = match
   const handleClick = useCallback(() => onSelect(index), [index, onSelect])
 
@@ -28,7 +30,7 @@ export default memo(function SearchResultItem({ match, index, isActive, onSelect
       onClick={handleClick}
       role="button"
       tabIndex={0}
-      aria-label={`Search result at line ${lineNumber}`}
+      aria-label={t('search.resultAtLine', { line: lineNumber })}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
@@ -43,7 +45,7 @@ export default memo(function SearchResultItem({ match, index, isActive, onSelect
               ? 'bg-primary/20 text-primary font-medium'
               : 'bg-muted/60 text-muted-foreground'
           }`}
-          aria-label={`Line ${lineNumber}`}
+          aria-label={t('search.line', { line: lineNumber })}
         >
           {lineNumber}
         </div>

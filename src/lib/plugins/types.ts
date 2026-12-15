@@ -1,7 +1,7 @@
 import type { FileData } from '@/types/file'
 export type { FileData }
 
-export type PluginEvent = 'document:open' | 'document:close' | 'tab:activate' | 'tab:close' | 'theme:change' | 'app:ready'
+export type PluginEvent = 'document:open' | 'document:close' | 'tab:activate' | 'tab:close' | 'theme:change' | 'language:change' | 'app:ready'
 
 export interface PluginManifest {
   id: string
@@ -13,6 +13,7 @@ export interface PluginManifest {
   apiVersion: number
   author?: string
   description?: string
+  locales?: Record<string, { name?: string; description?: string }>
   main: string
   styles?: string
   permissions?: string[]
@@ -24,6 +25,7 @@ export interface PluginSettingDef {
   type: 'string' | 'number' | 'boolean' | 'select'
   title: string
   description?: string
+  locales?: Record<string, { title?: string; description?: string }>
   options?: string[]
   default?: unknown
 }
@@ -32,6 +34,7 @@ export interface StatusBarItem {
   id: string
   text: string
   tooltip?: string
+  tooltipLocales?: Record<string, string>
   onClick?: () => void
 }
 
@@ -44,6 +47,7 @@ export interface ToolbarButton {
   id: string
   icon: string
   tooltip?: string
+  tooltipLocales?: Record<string, string>
   onClick: () => void
 }
 
@@ -58,6 +62,7 @@ export interface DocumentActionContext {
 export interface DocumentActionDef {
   id: string
   title: string
+  titleLocales?: Record<string, string>
   icon: string
   fileTypes: string[]
   onClick: (context: DocumentActionContext) => void | Promise<void>
@@ -70,6 +75,7 @@ export interface DocumentActionHandle {
 export interface SidebarPanelDef {
   id: string
   title: string
+  titleLocales?: Record<string, string>
   icon?: string  // emoji or single char
   /** Called when the panel becomes visible. Return a cleanup fn or void. */
   render: (container: HTMLElement) => (() => void) | void
@@ -82,6 +88,7 @@ export interface SidebarHandle {
 export interface SettingsPanelDef {
   id: string
   title: string
+  titleLocales?: Record<string, string>
   icon?: string
   render: (container: HTMLElement) => (() => void) | void
 }
@@ -110,6 +117,7 @@ export interface ViewTypeHandle {
 export interface CommandDef {
   id: string
   name: string
+  nameLocales?: Record<string, string>
   shortcut?: string
   callback: () => void
 }
@@ -146,7 +154,9 @@ export interface PluginRecord {
   manifest: PluginManifest
   state: PluginState
   instance?: HyperReadPlugin
+  cleanupListeners?: () => void
   error?: string
+  errorCode?: 'entry' | 'invalid'
   styleElement?: HTMLStyleElement
 }
 

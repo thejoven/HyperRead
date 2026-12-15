@@ -3,7 +3,7 @@
 
 interface PluginAPI {
   on(event: string, handler: (data?: any) => void): void
-  addStatusBarItem(item: { id: string; text: string; tooltip?: string }): { update(text: string): void; remove(): void }
+  addStatusBarItem(item: { id: string; text: string; tooltip?: string; tooltipLocales?: Record<string, string> }): { update(text: string): void; remove(): void }
   getActiveDocument(): { content: string; fileName: string } | null
   log(...args: unknown[]): void
 }
@@ -21,22 +21,30 @@ export default {
     const statusItem = api.addStatusBarItem({
       id: 'word-count',
       text: 'W: —',
-      tooltip: 'Word count'
+      tooltip: 'Word count',
+      tooltipLocales: { zh: '字数统计' }
     })
+
+    let counts: { words: number; chars: number } | null = null
+
+    function displayCount() {
+      const zh = document.documentElement.lang === 'zh'
+      if (!counts) return statusItem.update(zh ? '词数：—' : 'W: —')
+      const { words, chars } = counts
+      statusItem.update(zh
+        ? `词数：${words.toLocaleString('zh')} | 字符：${chars.toLocaleString('zh')}`
+        : `W: ${words.toLocaleString('en')} | C: ${chars.toLocaleString('en')}`)
+    }
 
     function updateCount() {
       const doc = api.getActiveDocument()
-      if (doc) {
-        const words = countWords(doc.content)
-        const chars = countChars(doc.content)
-        statusItem.update(`W: ${words.toLocaleString()} | C: ${chars.toLocaleString()}`)
-      } else {
-        statusItem.update('W: —')
-      }
+      counts = doc ? { words: countWords(doc.content), chars: countChars(doc.content) } : null
+      displayCount()
     }
 
     api.on('document:open', updateCount)
-    api.on('document:close', () => statusItem.update('W: —'))
+    api.on('document:close', () => { counts = null; displayCount() })
+    api.on('language:change', displayCount)
     api.on('app:ready', updateCount)
 
     updateCount()

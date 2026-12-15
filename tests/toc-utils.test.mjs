@@ -59,3 +59,11 @@ test('heading slug and duplicate factory behavior stays stable', () => {
   assert.equal(createId('Repeat'), 'repeat-1')
   assert.equal(createId('Repeat'), 'repeat-2')
 })
+
+test('generated suffixes skip existing headings and reserve IDs for nested collisions', () => {
+  const createId = createHeadingIdFactory()
+  assert.deepEqual(
+    ['Intro', 'Intro-1', 'Intro', 'Intro-1', 'INTRO', 'Intro-2', 'Intro-1-1'].map(createId),
+    ['intro', 'intro-1', 'intro-2', 'intro-1-1', 'intro-3', 'intro-2-1', 'intro-1-1-1']
+  )
+})

@@ -5,10 +5,18 @@
   "apiVersion": 1,
   "author": "HyperRead",
   "description": "在侧边栏显示最近打开的文件列表，点击快速重新打开",
+  "locales": {
+    "en": {
+      "name": "Recent Files",
+      "description": "Reopen recent files from the sidebar."
+    }
+  },
   "main": "main.js",
   "styles": "styles.css",
   "permissions": ["ui:sidebar", "events:document", "storage"],
   "settings": [
-    { "id": "maxItems", "type": "number", "title": "最大记录数", "description": "最多保存多少个最近文件", "default": 50 }
+    { "id": "maxItems", "type": "number", "title": "最大记录数", "description": "最多保存多少个最近文件", "default": 50,
+      "locales": { "en": { "title": "Recent file limit", "description": "Maximum number of recent files to keep" } }
+    }
   ]
 }

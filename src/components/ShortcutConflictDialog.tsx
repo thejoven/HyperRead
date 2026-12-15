@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { X, AlertTriangle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
+import { formatShortcutKeys } from '@/lib/shortcut-labels'
 import { ShortcutConfig } from '@/contexts/ShortcutContext'
 
 interface ShortcutConflictDialogProps {
@@ -14,28 +15,6 @@ interface ShortcutConflictDialogProps {
   currentShortcut?: ShortcutConfig
   conflictingShortcut?: ShortcutConfig
   newKeys: string[]
-}
-
-// 格式化按键名称
-function formatKey(key: string): string {
-  const keyMap: Record<string, string> = {
-    'cmd': 'Cmd',
-    'ctrl': 'Ctrl',
-    'alt': 'Alt',
-    'shift': 'Shift',
-    ' ': 'Space',
-    'space': 'Space',
-    'arrowup': '↑',
-    'arrowdown': '↓',
-    'arrowleft': '←',
-    'arrowright': '→',
-    'escape': 'Esc',
-    'backspace': '⌫',
-    'delete': '⌦',
-    'enter': '↵',
-    'tab': '⇥'
-  }
-  return keyMap[key.toLowerCase()] || key.toUpperCase()
 }
 
 export default function ShortcutConflictDialog({
@@ -57,15 +36,20 @@ export default function ShortcutConflictDialog({
     }
   }
 
-  const displayNewKeys = newKeys.map(formatKey).join(' + ')
-  const displayConflictKeys = conflictingShortcut.keys.map(formatKey).join(' + ')
+  const displayNewKeys = formatShortcutKeys(newKeys, t)
+  const displayConflictKeys = formatShortcutKeys(conflictingShortcut.keys, t)
 
   return (
     <div
       className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-[70] macos-fade-in p-4"
       onClick={handleBackdropClick}
     >
-      <Card className="w-[500px] max-w-[90vw] glass-effect border border-border/30 shadow-2xl macos-scale-in overflow-hidden">
+      <Card
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('shortcuts.conflictTitle')}
+        className="w-[500px] max-w-[90vw] glass-effect border border-border/30 shadow-2xl macos-scale-in overflow-hidden"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border/20 bg-orange-50 dark:bg-orange-950/20">
           <div className="flex items-center gap-2">
@@ -76,6 +60,7 @@ export default function ShortcutConflictDialog({
           </div>
           <button type="button"
             onClick={onClose}
+            aria-label={t('ui.buttons.close')}
             className="text-muted-foreground hover:text-foreground transition-colors"
           >
             <X className="size-4" />
@@ -101,7 +86,7 @@ export default function ShortcutConflictDialog({
                     {t(currentShortcut.description)}
                   </p>
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-background border border-border/30">
-                    <span className="text-xs text-muted-foreground">New:</span>
+                    <span className="text-xs text-muted-foreground">{t('shortcuts.newKeys')}</span>
                     <span className="font-mono font-semibold text-primary">
                       {displayNewKeys}
                     </span>
@@ -122,7 +107,7 @@ export default function ShortcutConflictDialog({
                   {t(conflictingShortcut.description)}
                 </p>
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-background border border-border/30">
-                  <span className="text-xs text-muted-foreground">Current:</span>
+                  <span className="text-xs text-muted-foreground">{t('shortcuts.existingKeys')}</span>
                   <span className="font-mono font-semibold text-orange-600 dark:text-orange-400">
                     {displayConflictKeys}
                   </span>
@@ -137,17 +122,11 @@ export default function ShortcutConflictDialog({
             <div className="space-y-2 text-xs text-muted-foreground">
               <div className="flex items-start gap-2">
                 <span className="inline-block size-1.5 rounded-full bg-primary mt-1.5 flex-shrink-0" />
-                <p>
-                  <span className="font-medium text-foreground">{t('shortcuts.override')}:</span>{' '}
-                  Assign the new key combination and remove it from the conflicting shortcut
-                </p>
+                <p>{t('shortcuts.overrideDescription')}</p>
               </div>
               <div className="flex items-start gap-2">
                 <span className="inline-block size-1.5 rounded-full bg-muted-foreground mt-1.5 flex-shrink-0" />
-                <p>
-                  <span className="font-medium text-foreground">{t('shortcuts.cancel')}:</span>{' '}
-                  Keep the existing configuration and choose a different key combination
-                </p>
+                <p>{t('shortcuts.cancelDescription')}</p>
               </div>
             </div>
           </div>

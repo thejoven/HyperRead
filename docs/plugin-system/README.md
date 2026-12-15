@@ -96,6 +96,9 @@ my-plugin/
   "apiVersion": 1,
   "author": "Your Name",
   "description": "Plugin description",
+  "locales": {
+    "zh": { "name": "我的插件", "description": "插件简介" }
+  },
   "main": "main.js",
   "styles": "styles.css",
   "minAppVersion": "1.0.0",
@@ -123,10 +126,17 @@ my-plugin/
 | `main` | string | ✓ | 入口文件路径（相对于插件目录） |
 | `author` | string | | 作者名称 |
 | `description` | string | | 插件描述 |
+| `locales` | object | | 按语言代码（`zh`、`en`）提供名称和简介。缺少译文的字段会沿用清单原文。 |
 | `styles` | string | | CSS 文件路径 |
 | `minAppVersion` | string | | 最低应用版本要求 |
 | `permissions` | string[] | | 权限列表（预留） |
 | `settings` | PluginSettingDef[] | | 声明式设置定义 |
+
+自定义设置面板和侧边栏面板可在 `render(container)` 中读取 `container.lang`。切换语言时，应用会清理并重新渲染已声明 `titleLocales` 的打开面板。请在返回的清理函数中移除面板监听器，并将草稿保存在面板 DOM 之外。旧插件的面板会保留原有内容。
+
+侧边栏和文档操作可通过 `titleLocales` 提供译名，工具栏和状态栏使用 `tooltipLocales`，命令使用 `nameLocales`。例如，`title: 'Bookmarks', titleLocales: { zh: '书签' }` 会在中文界面显示“书签”，其他语言使用原始标题。
+
+动态内容可在初始化时读取 `document.documentElement.lang`，并通过 `api.on('language:change', handler)` 接收新的语言代码（`zh` 或 `en`）。
 
 ## 插件生命周期
 

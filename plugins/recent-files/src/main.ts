@@ -1,7 +1,8 @@
 // Recent Files for HyperRead
 interface PluginAPI {
   on(event: string, handler: (data?: any) => void): void
-  registerSidebarPanel(panel: { id: string; title: string; icon?: string; render: (container: HTMLElement) => (() => void) | void }): { remove(): void }
+  off(event: string, handler: (data?: any) => void): void
+  registerSidebarPanel(panel: { id: string; title: string; titleLocales?: Record<string, string>; icon?: string; render: (container: HTMLElement) => (() => void) | void }): { remove(): void }
   getActiveDocument(): { content: string; fileName: string; filePath: string } | null
   readFile(path: string): Promise<any>
   getSetting<T>(key: string): T | undefined
@@ -21,14 +22,13 @@ function getIcon(fileName: string): string {
   return FILE_ICONS[ext] || '📄'
 }
 
-function formatTime(ts: number): string {
-  const now = Date.now()
-  const diff = now - ts
-  if (diff < 60000) return '刚刚'
-  if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前'
-  if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前'
-  if (diff < 604800000) return Math.floor(diff / 86400000) + ' 天前'
-  return new Date(ts).toLocaleDateString()
+function formatTime(ts: number, locale: string, relative: Intl.RelativeTimeFormat): string {
+  const diff = Date.now() - ts
+  if (diff < 60000) return locale.startsWith('zh') ? '刚刚' : 'Just now'
+  if (diff >= 604800000) return new Date(ts).toLocaleDateString(locale)
+  if (diff < 3600000) return relative.format(-Math.floor(diff / 60000), 'minute')
+  if (diff < 86400000) return relative.format(-Math.floor(diff / 3600000), 'hour')
+  return relative.format(-Math.floor(diff / 86400000), 'day')
 }
 
 export default {
@@ -53,27 +53,37 @@ export default {
       saveFiles()
     }
 
+    // Track documents once, independently of panel visibility or language.
+    api.on('document:open', () => {
+      const doc = api.getActiveDocument()
+      if (doc) addRecent(doc.fileName, doc.filePath)
+    })
+
     api.registerSidebarPanel({
       id: 'recent-files',
       title: '最近文件',
+      titleLocales: { en: 'Recent Files' },
       icon: '🕐',
       render(container) {
+        const locale = container.lang || 'en'
+        const relative = new Intl.RelativeTimeFormat(locale)
+        const zh = locale.startsWith('zh')
         container.style.overflow = 'auto'
         container.style.padding = '0'
 
         function renderList() {
           container.innerHTML = ''
           if (recentFiles.length === 0) {
-            container.innerHTML = '<div class="recent-empty">暂无最近打开的文件</div>'
+            container.innerHTML = `<div class="recent-empty">${zh ? '暂无最近打开的文件' : 'No recent files'}</div>`
             return
           }
 
           const header = document.createElement('div')
           header.className = 'recent-header'
-          header.innerHTML = '<span>🕐 最近文件 (' + recentFiles.length + ')</span>'
+          header.innerHTML = `<span>🕐 ${zh ? '最近文件' : 'Recent Files'} (${recentFiles.length})</span>`
           const clearBtn = document.createElement('span')
           clearBtn.className = 'recent-clear'
-          clearBtn.textContent = '清空'
+          clearBtn.textContent = zh ? '清空' : 'Clear'
           clearBtn.addEventListener('click', () => { recentFiles = []; saveFiles(); renderList() })
           header.appendChild(clearBtn)
           container.appendChild(header)
@@ -90,7 +100,7 @@ export default {
                 <div class="recent-item-name">${entry.fileName}</div>
                 <div class="recent-item-path">${entry.filePath}</div>
               </div>
-              <span class="recent-item-time">${formatTime(entry.lastOpened)}</span>
+              <span class="recent-item-time">${formatTime(entry.lastOpened, locale, relative)}</span>
             `
             li.addEventListener('click', async () => {
               try { await api.readFile(entry.filePath) } catch (e) { api.log('Failed to open', e) }
@@ -102,12 +112,8 @@ export default {
         }
 
         renderList()
-        api.on('document:open', () => {
-          const doc = api.getActiveDocument()
-          if (doc) { addRecent(doc.fileName, doc.filePath); renderList() }
-        })
-
-        return () => {}
+        api.on('document:open', renderList)
+        return () => api.off('document:open', renderList)
       }
     })
 

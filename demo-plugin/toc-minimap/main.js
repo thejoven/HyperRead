@@ -7,8 +7,15 @@ export default {
     let destroyFn = null
     let currentContent = null
     let currentFileType = null
+    let language = document.documentElement.lang
+    let updateLabels = null
 
     // ── 事件监听 ────────────────────────────────────────────────
+    api.on('language:change', (lang) => {
+      language = lang
+      updateLabels?.()
+    })
+
     api.on('document:open', (fileData) => {
       currentContent = fileData?.content ?? null
       currentFileType = fileData?.fileType ?? null
@@ -53,6 +60,7 @@ export default {
     }
 
     function destroy() {
+      updateLabels = null
       if (destroyFn) {
         destroyFn()
         destroyFn = null
@@ -69,6 +77,7 @@ export default {
 
       // 容器
       const container = document.createElement('div')
+      container.setAttribute('role', 'navigation')
       container.style.cssText = [
         'position: absolute',
         'right: 12px',
@@ -89,6 +98,18 @@ export default {
       let segments = []
       let measureTimer = null
       let scrollTimer = null
+
+      function jumpLabel(text) {
+        return language.startsWith('zh') ? `跳转到“${text}”` : `Jump to “${text}”`
+      }
+
+      updateLabels = () => {
+        container.setAttribute('aria-label', language.startsWith('zh') ? '目录导航' : 'Table of Contents')
+        container.querySelectorAll('button').forEach((bar, i) => {
+          bar.setAttribute('aria-label', jumpLabel(segments[i].text))
+        })
+      }
+      updateLabels()
 
       // ── 比例计算 ──────────────────────────────────────────────
       function measureSegments() {
@@ -185,8 +206,13 @@ export default {
           row.appendChild(tooltip)
 
           // Bar capsule
-          const bar = document.createElement('div')
+          const bar = document.createElement('button')
+          bar.type = 'button'
+          bar.setAttribute('aria-label', jumpLabel(seg.text))
           bar.style.cssText = [
+            'border: 0',
+            'padding: 0',
+            'appearance: none',
             `width: ${barWidth}px`,
             'height: 4px',
             'border-radius: 9999px',

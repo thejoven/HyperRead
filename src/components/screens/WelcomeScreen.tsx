@@ -3,21 +3,7 @@
 import { FileText, Folder, File, BookOpen, Image as ImageIcon, Box, Plus, FileCode } from 'lucide-react'
 import { useT } from '@/lib/i18n'
 import type { RecentItem } from '@/lib/recent-items'
-
-function formatRelativeTime(isoString: string): string {
-  const date = new Date(isoString)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffMins = Math.floor(diffMs / 60000)
-  const diffHours = Math.floor(diffMs / 3600000)
-  const diffDays = Math.floor(diffMs / 86400000)
-
-  if (diffMins < 1) return 'now'
-  if (diffMins < 60) return `${diffMins}m`
-  if (diffHours < 24) return `${diffHours}h`
-  if (diffDays < 7) return `${diffDays}d`
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
+import { useRelativeTime } from '@/hooks/use-relative-time'
 
 function getFileIcon(fileName: string, type: 'file' | 'directory') {
   if (type === 'directory') return <Folder className="size-[18px] text-blue-400/80 dark:text-blue-400/60 stroke-[1.5]" />
@@ -56,6 +42,7 @@ export default function WelcomeScreen({
   onClearRecent
 }: WelcomeScreenProps) {
   const t = useT()
+  const formatRelativeTime = useRelativeTime(true)
   const displayItems = recentItems.slice(0, 8)
 
   return (
@@ -69,7 +56,7 @@ export default function WelcomeScreen({
           <div className="relative flex items-center justify-center size-[72px] drop-shadow-sm mb-2">
             <img 
               src="./logo.png" 
-              alt="HyperRead Logo" 
+              alt={t('ui.messages.logoAlt')}
               className="w-full h-full object-contain" 
               draggable={false}
               onError={(e) => {
@@ -148,8 +135,8 @@ export default function WelcomeScreen({
                       </span>
                     </div>
 
-                    <div className="flex-shrink-0 text-[11px] text-muted-foreground/20 font-medium w-12 text-right opacity-0 group-hover:opacity-100 transition-opacity">
-                      {formatRelativeTime(item.openedAt)}
+                    <div className="flex-shrink-0 text-[11px] text-muted-foreground/20 font-medium min-w-12 whitespace-nowrap text-right opacity-0 group-hover:opacity-100 transition-opacity">
+                      {formatRelativeTime(new Date(item.openedAt))}
                     </div>
                   </button>
                 ))}

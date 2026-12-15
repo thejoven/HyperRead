@@ -12,14 +12,12 @@ import { useShortcuts } from '@/contexts/ShortcutContext'
 import { keyboardEventMatchesAnyShortcut } from '@/lib/shortcut-matcher'
 
 interface SearchPanelProps {
-  isOpen: boolean
   onClose: () => void
   content: string
-  onNavigateToLine?: (lineNumber: number) => void
   onSearchQueryChange?: (query: string, options: SearchOptions) => void
 }
 
-export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine, onSearchQueryChange }: SearchPanelProps) {
+export default function SearchPanel({ onClose, content, onSearchQueryChange }: SearchPanelProps) {
   const t = useT()
   const { shortcuts } = useShortcuts()
   const [query, setQuery] = useState('')
@@ -36,16 +34,17 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsContainerRef = useRef<HTMLDivElement>(null)
 
-  // Focus input when panel opens
   useEffect(() => {
-    if (isOpen && inputRef.current) {
-      // Small delay to ensure animation completes
-      const timeout = setTimeout(() => {
-        inputRef.current?.focus()
-      }, 100)
-      return () => clearTimeout(timeout)
-    }
-  }, [isOpen])
+    const timeout = setTimeout(() => inputRef.current?.focus(), 100)
+    return () => clearTimeout(timeout)
+  }, [])
+
+  // Only count lines while search is mounted. Avoid materializing every line.
+  const lineCount = useMemo(() => {
+    let count = 1
+    for (let i = content.indexOf('\n'); i !== -1; i = content.indexOf('\n', i + 1)) count++
+    return count
+  }, [content])
 
   // Run result search and Markdown highlighting through the same debounce
   // pipeline so each keystroke does not synchronously reparse the document.
@@ -78,46 +77,25 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
 
   useEffect(() => () => debouncedSearch.cancel(), [debouncedSearch])
 
-  const scrollToResultItem = useCallback((index: number) => {
-    const container = resultsContainerRef.current
-    const targetItem = container?.children[index] as HTMLElement | undefined
-    targetItem?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [])
-
-  // Navigate to next match
-  const goToNextMatch = useCallback(() => {
-    if (matches.length === 0) return
-
-    const nextIndex = (currentMatchIndex + 1) % matches.length
-    setCurrentMatchIndex(nextIndex)
-
-    if (onNavigateToLine) {
-      onNavigateToLine(matches[nextIndex].lineNumber)
+  const handleResultClick = useCallback((index: number) => {
+    setCurrentMatchIndex(index)
+    const lineNumber = matches[index].lineNumber
+    const container = document.querySelector('.content-scroll')
+    if (container && lineNumber <= lineCount) {
+      container.scrollTo({ top: container.scrollHeight * ((lineNumber - 1) / lineCount), behavior: 'smooth' })
     }
+  }, [matches, lineCount])
 
-    // Scroll to the result in the list
-    scrollToResultItem(nextIndex)
-  }, [matches, currentMatchIndex, onNavigateToLine, scrollToResultItem])
-
-  // Navigate to previous match
-  const goToPreviousMatch = useCallback(() => {
-    if (matches.length === 0) return
-
-    const prevIndex = currentMatchIndex === 0 ? matches.length - 1 : currentMatchIndex - 1
-    setCurrentMatchIndex(prevIndex)
-
-    if (onNavigateToLine) {
-      onNavigateToLine(matches[prevIndex].lineNumber)
-    }
-
-    // Scroll to the result in the list
-    scrollToResultItem(prevIndex)
-  }, [matches, currentMatchIndex, onNavigateToLine, scrollToResultItem])
+  const stepMatch = useCallback((direction: 1 | -1) => {
+    if (!matches.length) return
+    const index = (currentMatchIndex + direction + matches.length) % matches.length
+    handleResultClick(index)
+    const item = resultsContainerRef.current?.children[index]
+    item?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [matches.length, currentMatchIndex, handleResultClick])
 
   // Handle keyboard shortcuts
   useEffect(() => {
-    if (!isOpen) return
-
     const matchesShortcut = (e: KeyboardEvent, id: string) => {
       const shortcut = shortcuts.find(item => item.id === id)
       if (!shortcut || !shortcut.enabled) return false
@@ -133,30 +111,19 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
 
       if (matchesShortcut(e, 'search-prev')) {
         e.preventDefault()
-        goToPreviousMatch()
+        stepMatch(-1)
         return
       }
 
       if (matchesShortcut(e, 'search-next')) {
         e.preventDefault()
-        goToNextMatch()
+        stepMatch(1)
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose, goToNextMatch, goToPreviousMatch, shortcuts])
-
-  // Handle clicking on a result item
-  const handleResultClick = useCallback(
-    (index: number) => {
-      setCurrentMatchIndex(index)
-      if (onNavigateToLine) {
-        onNavigateToLine(matches[index].lineNumber)
-      }
-    },
-    [matches, onNavigateToLine]
-  )
+  }, [onClose, stepMatch, shortcuts])
 
   // Toggle search options
   const toggleOption = (option: keyof SearchOptions) => {
@@ -166,13 +133,11 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
     }))
   }
 
-  if (!isOpen) return null
-
   return (
     <div
       className="animate-in slide-in-from-top duration-300"
       role="dialog"
-      aria-label="Search panel"
+      aria-label={t('search.panel')}
       aria-modal="true"
     >
       <Card className="shadow-lg border border-border/50 bg-background/95 backdrop-blur-sm">
@@ -188,7 +153,7 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   className="pl-10 pr-4 h-9 text-sm bg-muted/50 border-border/50 focus:bg-background"
-                  aria-label="Search query"
+                  aria-label={t('search.query')}
                 />
               </div>
 
@@ -197,22 +162,22 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={goToPreviousMatch}
+                  onClick={() => stepMatch(-1)}
                   disabled={matches.length === 0}
                   className="size-9 p-0 hover:bg-muted"
                   title={t('search.shortcuts.previousHint')}
-                  aria-label="Previous match"
+                  aria-label={t('search.previousMatch')}
                 >
                   <ChevronUp className="size-4" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={goToNextMatch}
+                  onClick={() => stepMatch(1)}
                   disabled={matches.length === 0}
                   className="size-9 p-0 hover:bg-muted"
                   title={t('search.shortcuts.nextHint')}
-                  aria-label="Next match"
+                  aria-label={t('search.nextMatch')}
                 >
                   <ChevronDown className="size-4" />
                 </Button>
@@ -225,7 +190,7 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                 onClick={onClose}
                 className="size-9 p-0 hover:bg-muted"
                 title={`${t('search.actions.close')} (Esc)`}
-                aria-label="Close search panel"
+                aria-label={t('search.close')}
               >
                 <X className="size-4" />
               </Button>
@@ -240,7 +205,7 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                   onClick={() => toggleOption('caseSensitive')}
                   className={`h-7 px-2.5 text-xs ${searchOptions.caseSensitive ? 'bg-muted text-foreground' : 'text-muted-foreground'}`}
                   title={t('search.options.caseSensitive')}
-                  aria-label="Toggle case sensitive search"
+                  aria-label={t('search.options.caseSensitive')}
                   aria-pressed={searchOptions.caseSensitive}
                 >
                   <Type className="size-3 mr-1" />
@@ -252,11 +217,11 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                   onClick={() => toggleOption('wholeWord')}
                   className={`h-7 px-2.5 text-xs ${searchOptions.wholeWord ? 'bg-muted text-foreground' : 'text-muted-foreground'}`}
                   title={t('search.options.wholeWord')}
-                  aria-label="Toggle whole word search"
+                  aria-label={t('search.options.wholeWord')}
                   aria-pressed={searchOptions.wholeWord}
                 >
                   <FileSearch className="size-3 mr-1" />
-                  词
+                  {t('search.options.wholeWordShort')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -264,7 +229,7 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                   onClick={() => toggleOption('useRegex')}
                   className={`h-7 px-2.5 text-xs ${searchOptions.useRegex ? 'bg-muted text-foreground' : 'text-muted-foreground'}`}
                   title={t('search.options.regex')}
-                  aria-label="Toggle regex search"
+                  aria-label={t('search.options.regex')}
                   aria-pressed={searchOptions.useRegex}
                 >
                   <Regex className="size-3 mr-1" />
@@ -278,11 +243,13 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
                   <span>{t('search.status.searching')}</span>
                 ) : query ? (
                   <span>
-                    {matches.length === 0 ? t('search.status.noResultsFound') : t('search.status.resultsCount', { count: matches.length })}
+                    {matches.length === 0 ? t('search.status.noResultsFound') : matches.length === 1
+                      ? t('search.status.oneResult')
+                      : t('search.status.resultsCount', { count: matches.length })}
                     {matches.length > 0 && ` · ${currentMatchIndex + 1}/${matches.length}`}
                     {searchTime > 0 && (
                       <span className="ml-2 opacity-60">
-                        {searchTime.toFixed(0)}ms
+                        {t('search.elapsed', { time: searchTime.toFixed(0) })}
                       </span>
                     )}
                   </span>
@@ -298,7 +265,7 @@ export default function SearchPanel({ isOpen, onClose, content, onNavigateToLine
               className="max-h-80 overflow-y-auto space-y-0.5"
               style={{ scrollbarWidth: 'thin' }}
               role="list"
-              aria-label="Search results"
+              aria-label={t('search.results')}
             >
               {matches.length === 0 && query && !isSearching ? (
                 <div className="text-center py-12 text-muted-foreground">

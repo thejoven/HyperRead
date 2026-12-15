@@ -6,7 +6,7 @@ import type {
 } from './types'
 import type { PluginUIRegistry } from './api-factory'
 import { createPluginAPI } from './api-factory'
-import { discoverPlugins, loadPlugin, injectPluginStyles, removePluginStyles } from './loader'
+import { discoverPlugins, loadPlugin, injectPluginStyles, removePluginStyles, PluginLoadError } from './loader'
 import { pluginEventBus } from './event-bus'
 
 export class PluginManager {
@@ -38,6 +38,7 @@ export class PluginManager {
   async initialize(): Promise<void> {
     const manifests = await discoverPlugins()
     for (const manifest of manifests) {
+      this.plugins.get(manifest.id)?.cleanupListeners?.()
       this.plugins.set(manifest.id, { manifest, state: 'DISCOVERED' })
     }
 
@@ -79,16 +80,21 @@ export class PluginManager {
         initialSettings = await window.electronAPI?.pluginAPI?.getSettings(pluginId) ?? undefined
       } catch { /* ignore */ }
       const api = createPluginAPI(pluginId, this.uiRegistry, this.getActiveDocument, initialSettings)
-      await instance.onload(api)
+      try {
+        await instance.onload(api)
+      } catch (error) {
+        api._cleanup()
+        throw error
+      }
 
-      this.plugins.set(pluginId, { ...record, state: 'ACTIVE', instance, styleElement })
+      this.plugins.set(pluginId, { ...record, state: 'ACTIVE', error: undefined, errorCode: undefined, instance, styleElement, cleanupListeners: api._cleanup })
       this.enabledPlugins.add(pluginId)
       this.disabledDefaultPlugins.delete(pluginId)
       await this.saveEnabledPlugins()
       this.onUpdate()
     } catch (e) {
       console.error(`[PluginManager] Failed to load plugin ${pluginId}:`, e)
-      this.setPluginState(pluginId, 'ERRORED', String(e))
+      this.setPluginState(pluginId, 'ERRORED', String(e), e instanceof PluginLoadError ? e.code : undefined)
     }
   }
 
@@ -103,14 +109,13 @@ export class PluginManager {
       console.error(`[PluginManager] Error in onunload for ${pluginId}:`, e)
     }
 
-    // Clean up event listeners via a temporary API instance
-    const tempApi = createPluginAPI(pluginId, this.uiRegistry, this.getActiveDocument)
-    tempApi._cleanup()
+    // Only the original API holds the plugin's document and language listeners.
+    record.cleanupListeners?.()
 
     this.removePluginUIContributions(pluginId)
     removePluginStyles(record.styleElement)
 
-    this.plugins.set(pluginId, { ...record, state: 'DISABLED', instance: undefined, styleElement: undefined })
+    this.plugins.set(pluginId, { ...record, state: 'DISABLED', instance: undefined, styleElement: undefined, cleanupListeners: undefined })
     this.enabledPlugins.delete(pluginId)
     if (record.manifest.bundled && record.manifest.defaultEnabled) {
       this.disabledDefaultPlugins.add(pluginId)
@@ -183,10 +188,10 @@ export class PluginManager {
     pluginEventBus.emit(event, data)
   }
 
-  private setPluginState(id: string, state: PluginState, error?: string): void {
+  private setPluginState(id: string, state: PluginState, error?: string, errorCode?: PluginRecord['errorCode']): void {
     const record = this.plugins.get(id)
     if (record) {
-      this.plugins.set(id, { ...record, state, error })
+      this.plugins.set(id, { ...record, state, error, errorCode })
       this.onUpdate()
     }
   }

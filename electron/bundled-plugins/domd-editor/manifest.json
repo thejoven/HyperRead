@@ -6,6 +6,12 @@
   "defaultEnabled": true,
   "author": "HyperRead",
   "description": "Open Markdown documents in the bundled DOMD editor.",
+  "locales": {
+    "zh": {
+      "name": "DOMD Markdown 编辑器",
+      "description": "使用内置的 DOMD 编辑器打开 Markdown 文档。"
+    }
+  },
   "main": "main.js",
   "styles": "styles.css",
   "permissions": ["documents", "markdown-editor"]

@@ -135,6 +135,7 @@ v8_context_snapshot.bin
 
 # Electron locales
 locales/
+!src/lib/i18n/locales/
 
 # Electron frameworks and helpers
 Frameworks/

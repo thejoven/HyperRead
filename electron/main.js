@@ -4,12 +4,26 @@ const fs = require('fs')
 const os = require('os')
 const { execFile } = require('child_process')
 const { pathToFileURL } = require('url')
+const { isOpenableDocumentPath, readDocument, scanDirectory } = require('./document-files')
 
 let mainWindow
 const domdWindowDocIds = new Map()
 const domdDocuments = new Map()
 const domdWindowsByPath = new Map()
-const markdownEditorWindowTitle = 'Hyperread - MDedit'
+const nativeLocales = require('./i18n')
+let language = 'en'
+let copy = nativeLocales[language]
+
+ipcMain.on('app:language', (event, next) => {
+  if (event.sender !== mainWindow?.webContents || typeof next !== 'string' || !Object.hasOwn(nativeLocales, next) || next === language) return
+  language = next
+  copy = nativeLocales[language]
+  for (const editor of domdWindowsByPath.values()) {
+    if (editor.isDestroyed()) continue
+    editor.setTitle(copy.editor)
+    editor.webContents.send('domd:language', language)
+  }
+})
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -96,8 +110,6 @@ function debounce(fn, delay) {
   }
 }
 
-const SCANNABLE_DOCUMENT_EXTENSIONS = new Set(['.md', '.markdown', '.pdf', '.epub', '.html', '.htm'])
-const OPENABLE_DOCUMENT_EXTENSIONS = new Set([...SCANNABLE_DOCUMENT_EXTENSIONS, '.txt'])
 const DOCUMENT_DEFAULT_APP_BUNDLE_ID = 'com.thejoven.hyperread'
 const DEFAULT_DOCUMENT_APP_ASSOCIATIONS = [
   { extension: 'md', label: 'Markdown' },
@@ -154,7 +166,7 @@ const results = fileTypes.map((fileType) => {
       extension: fileType.extension,
       label: fileType.label,
       isDefault: false,
-      error: 'Unable to resolve file type'
+      error: ${JSON.stringify(copy.fileType)}
     }
   }
 
@@ -199,7 +211,7 @@ async function queryDefaultDocumentAppStatus(shouldSetDefault = false) {
   if (process.platform !== 'darwin') {
     return buildDefaultDocumentAppStatus(
       DEFAULT_DOCUMENT_APP_ASSOCIATIONS.map(item => ({ ...item, isDefault: false })),
-      { success: false, error: 'Default document app settings are only supported on macOS.' }
+      { success: false, error: copy.defaultMac }
     )
   }
 
@@ -215,7 +227,7 @@ async function queryDefaultDocumentAppStatus(shouldSetDefault = false) {
   return buildDefaultDocumentAppStatus(associations, {
     success: failed.length === 0,
     error: failed.length > 0 && shouldSetDefault
-      ? 'Some file types could not be assigned to HyperRead.'
+      ? copy.defaultPartial
       : undefined
   })
 }
@@ -224,7 +236,7 @@ async function registerMacAppBundleForLaunchServices() {
   const appBundlePath = getMacAppBundlePath()
 
   if (!appBundlePath || !fs.existsSync(appBundlePath)) {
-    throw new Error('无法找到 HyperRead.app，请先安装正式版应用。')
+    throw new Error(copy.defaultInstall)
   }
 
   await execFilePromise(
@@ -244,120 +256,12 @@ async function setDefaultDocumentAppStatus() {
     return {
       ...status,
       success: false,
-      error: '请先安装打包后的 HyperRead.app，开发模式不会修改默认打开方式。'
+      error: copy.defaultInstall
     }
   }
 
   await registerMacAppBundleForLaunchServices()
   return queryDefaultDocumentAppStatus(true)
-}
-
-function getFileTypeFromExtension(ext) {
-  if (ext === '.pdf') return 'pdf'
-  if (ext === '.epub') return 'epub'
-  if (ext === '.html' || ext === '.htm') return 'html'
-  if (ext === '.md' || ext === '.markdown') return 'markdown'
-  return 'text'
-}
-
-function cleanMarkdownTitle(rawTitle) {
-  return rawTitle
-    .replace(/^\uFEFF/, '')
-    .trim()
-    .replace(/^['"]|['"]$/g, '')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[`*_~]/g, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function extractMarkdownTitle(content) {
-  const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/)
-  let startIndex = 0
-
-  if (lines[0]?.trim() === '---') {
-    let frontmatterTitle
-
-    for (let index = 1; index < lines.length; index++) {
-      const line = lines[index].trim()
-
-      if (/^(---|\.\.\.)\s*$/.test(line)) {
-        startIndex = index + 1
-        if (frontmatterTitle) return frontmatterTitle
-        break
-      }
-
-      const titleMatch = line.match(/^title:\s*(.+?)\s*$/i)
-      if (titleMatch) {
-        const cleaned = cleanMarkdownTitle(titleMatch[1])
-        if (cleaned) frontmatterTitle = cleaned
-      }
-    }
-
-    if (frontmatterTitle) return frontmatterTitle
-  }
-
-  let inFence = false
-  let fenceMarker = ''
-
-  for (let index = startIndex; index < lines.length; index++) {
-    const line = lines[index]
-    const fenceMatch = line.trimStart().match(/^(`{3,}|~{3,})/)
-
-    if (fenceMatch) {
-      const marker = fenceMatch[1][0]
-      if (!inFence) {
-        inFence = true
-        fenceMarker = marker
-      } else if (marker === fenceMarker) {
-        inFence = false
-        fenceMarker = ''
-      }
-      continue
-    }
-
-    if (inFence) continue
-
-    const atxHeading = line.match(/^\s{0,3}#\s+(.+?)\s*#*\s*$/)
-    if (atxHeading) {
-      const cleaned = cleanMarkdownTitle(atxHeading[1])
-      if (cleaned) return cleaned
-    }
-
-    const setextTitle = line.trim()
-    const setextUnderline = lines[index + 1]?.match(/^\s{0,3}=+\s*$/)
-    if (setextTitle && setextUnderline) {
-      const cleaned = cleanMarkdownTitle(setextTitle)
-      if (cleaned) return cleaned
-    }
-  }
-
-  return undefined
-}
-
-async function readMarkdownTitle(filePath) {
-  const maxBytes = 64 * 1024
-  let fileHandle
-
-  try {
-    fileHandle = await fs.promises.open(filePath, 'r')
-    const buffer = Buffer.alloc(maxBytes)
-    const { bytesRead } = await fileHandle.read(buffer, 0, maxBytes, 0)
-    return extractMarkdownTitle(buffer.subarray(0, bytesRead).toString('utf8'))
-  } catch (error) {
-    console.warn('Main: failed to extract markdown title:', filePath, error.message)
-    return undefined
-  } finally {
-    if (fileHandle) {
-      await fileHandle.close()
-    }
-  }
-}
-
-function isOpenableDocumentPath(filePath) {
-  return OPENABLE_DOCUMENT_EXTENSIONS.has(path.extname(filePath).toLowerCase())
 }
 
 function isMarkdownDocumentPath(filePath) {
@@ -450,9 +354,9 @@ function registerDomdProtocol() {
 
 function getDomdDocumentForSender(sender) {
   const docId = domdWindowDocIds.get(sender.id)
-  if (!docId) throw new Error('Unknown DOMD editor window')
+  if (!docId) throw new Error(copy.editorUnavailable)
   const document = domdDocuments.get(docId)
-  if (!document) throw new Error('DOMD document is no longer available')
+  if (!document) throw new Error(copy.editorUnavailable)
   return { docId, document }
 }
 
@@ -479,15 +383,15 @@ function getImageMimeType(filePath) {
 
 async function readMarkdownFileForDomd(filePath) {
   if (!filePath || typeof filePath !== 'string') {
-    throw new Error('Invalid file path')
+    throw new Error(copy.invalidPath)
   }
   if (!isMarkdownDocumentPath(filePath)) {
-    throw new Error('DOMD editor only supports Markdown files')
+    throw new Error(copy.editorFile)
   }
 
   const stat = await fs.promises.stat(filePath)
   if (!stat.isFile()) {
-    throw new Error('Markdown path is not a file')
+    throw new Error(copy.invalidPath)
   }
 
   return fs.promises.readFile(filePath, 'utf-8')
@@ -502,7 +406,7 @@ async function openDomdEditorWindow(filePath) {
   }
 
   await fs.promises.access(path.join(getDomdOutDir(), 'editor.html')).catch(() => {
-    throw new Error('DOMD editor assets are missing. Run `npm run build:domd` first.')
+    throw new Error(copy.editorMissing)
   })
 
   const content = await readMarkdownFileForDomd(absolutePath)
@@ -521,7 +425,7 @@ async function openDomdEditorWindow(filePath) {
     height: 720,
     minWidth: 640,
     minHeight: 480,
-    title: markdownEditorWindowTitle,
+    title: copy.editor,
     icon: path.join(__dirname, '../logo/logo.png'),
     backgroundColor: '#ffffff',
     show: false,
@@ -537,10 +441,13 @@ async function openDomdEditorWindow(filePath) {
   const webContentsId = editorWindow.webContents.id
   domdWindowDocIds.set(webContentsId, docId)
   domdWindowsByPath.set(absolutePath, editorWindow)
+  editorWindow.webContents.on('did-finish-load', () => {
+    editorWindow.webContents.send('domd:language', language)
+  })
 
   const keepMarkdownEditorWindowTitle = (event) => {
     event.preventDefault()
-    editorWindow.setTitle(markdownEditorWindowTitle)
+    editorWindow.setTitle(copy.editor)
   }
 
   editorWindow.on('page-title-updated', keepMarkdownEditorWindowTitle)
@@ -554,7 +461,7 @@ async function openDomdEditorWindow(filePath) {
   })
 
   editorWindow.once('ready-to-show', () => {
-    editorWindow.setTitle(markdownEditorWindowTitle)
+    editorWindow.setTitle(copy.editor)
     editorWindow.show()
   })
 
@@ -571,10 +478,10 @@ async function openDomdEditorWindow(filePath) {
     closePromptOpen = true
     dialog.showMessageBox(editorWindow, {
       type: 'warning',
-      title: '关闭 Markdown 编辑器',
-      message: '文档有未保存的修改',
-      detail: `${fileName} 的修改尚未保存。关闭后这些修改会丢失。`,
-      buttons: ['继续编辑', '放弃修改并关闭'],
+      title: copy.closeEditor,
+      message: copy.unsaved,
+      detail: copy.discardWarning(fileName),
+      buttons: [copy.keepEditing, copy.discard],
       defaultId: 0,
       cancelId: 0,
       noLink: true
@@ -597,7 +504,7 @@ async function openDomdEditorWindow(filePath) {
   })
 
   await editorWindow.loadURL('domd://local/editor')
-  editorWindow.setTitle(markdownEditorWindowTitle)
+  editorWindow.setTitle(copy.editor)
 }
 
 function createWindow() {
@@ -715,22 +622,10 @@ function createWindow() {
           })
         } else if (isOpenableDocumentPath(filePath)) {
           console.log('Main: document file detected via URL:', filePath)
-          const ext = path.extname(filePath).toLowerCase()
-          const fileType = getFileTypeFromExtension(ext)
-          const fileName = path.basename(filePath, ext)
-          let content = filePath
-          if (fileType === 'epub') {
-            const epubData = await fs.promises.readFile(filePath)
-            content = epubData.toString('base64')
-          } else if (fileType !== 'pdf') {
-            content = await fs.promises.readFile(filePath, 'utf-8')
-          }
+          const document = await readDocument(filePath)
           mainWindow.webContents.send('file-content-loaded', {
-            content,
-            fileName,
+            ...document,
             originalName: path.basename(filePath),
-            filePath,
-            fileType,
             isDirectory: false
           })
         }
@@ -741,139 +636,18 @@ function createWindow() {
   })
 }
 
-const SCAN_CONCURRENCY = 16
-
-async function mapWithConcurrency(items, mapper) {
-  const results = new Array(items.length)
-  let nextIndex = 0
-
-  const workers = Array.from({ length: Math.min(SCAN_CONCURRENCY, items.length) }, async () => {
-    while (nextIndex < items.length) {
-      const currentIndex = nextIndex++
-      results[currentIndex] = await mapper(items[currentIndex])
-    }
-  })
-
-  await Promise.all(workers)
-  return results
-}
-
-// 使用有限并发扫描目录中的支持文档文件
-async function scanDirectory(dirPath) {
-  const documentFiles = []
-  const markdownTitleTasks = []
-  let currentDirectories = [dirPath]
-
-  while (currentDirectories.length > 0) {
-    const entriesPerDirectory = await mapWithConcurrency(currentDirectories, async (currentPath) => {
-      try {
-        return await fs.promises.readdir(currentPath, { withFileTypes: true })
-      } catch (error) {
-        console.error('Error scanning directory:', currentPath, error)
-        return []
-      }
-    })
-    const nextDirectories = []
-
-    for (let index = 0; index < currentDirectories.length; index++) {
-      const currentPath = currentDirectories[index]
-
-      for (const entry of entriesPerDirectory[index]) {
-        const fullPath = path.join(currentPath, entry.name)
-
-        if (entry.isDirectory()) {
-          // 跳过隐藏文件夹和 node_modules
-          if (!entry.name.startsWith('.') && entry.name !== 'node_modules') {
-            nextDirectories.push(fullPath)
-          }
-        } else if (entry.isFile()) {
-          const ext = path.extname(entry.name).toLowerCase()
-          if (SCANNABLE_DOCUMENT_EXTENSIONS.has(ext)) {
-            const relativePath = path.relative(dirPath, fullPath)
-            const fileType = getFileTypeFromExtension(ext)
-            const documentFile = {
-              name: path.basename(entry.name, path.extname(entry.name)),
-              fileName: entry.name,
-              fullPath: fullPath,
-              relativePath: relativePath,
-              directory: path.dirname(relativePath) || '.',
-              fileType: fileType
-            }
-
-            documentFiles.push(documentFile)
-            if (fileType === 'markdown') {
-              markdownTitleTasks.push({ fullPath, documentFile })
-            }
-          }
-        }
-      }
-    }
-
-    currentDirectories = nextDirectories
-  }
-
-  await mapWithConcurrency(markdownTitleTasks, async ({ fullPath, documentFile }) => {
-    try {
-      const documentTitle = await readMarkdownTitle(fullPath)
-      if (documentTitle) documentFile.documentTitle = documentTitle
-    } catch (error) {
-      // A title or file-handle failure must not abort the whole directory scan.
-      console.warn('Main: failed to finish reading markdown title:', fullPath, error.message)
-    }
-  })
-
-  return documentFiles.sort((a, b) => a.relativePath.localeCompare(b.relativePath))
-}
-
 // IPC 处理程序
 ipcMain.handle('read-file', async (event, filePath) => {
   try {
     console.log('Main: read-file called with:', filePath)
     if (!filePath || typeof filePath !== 'string') {
-      throw new Error(`无效的文件路径: ${filePath}`)
+      throw new Error(copy.invalidPath)
     }
 
-    const ext = path.extname(filePath).toLowerCase()
-    const fileName = path.basename(filePath, ext)
-    const fileType = getFileTypeFromExtension(ext)
-
-    // 处理PDF文件 - 直接返回文件路径，不转换为 base64
-    if (fileType === 'pdf') {
-      console.log('Main: PDF file path returned:', fileName)
-      return {
-        content: filePath, // 直接返回文件路径
-        fileName,
-        filePath,
-        fileType: 'pdf'
-      }
-    }
-
-    // 处理EPUB文件 - 读取文件并返回base64数据
-    if (fileType === 'epub') {
-      console.log('Main: Reading EPUB file:', filePath)
-      const epubData = await fs.promises.readFile(filePath)
-      const base64Data = epubData.toString('base64')
-      console.log('Main: EPUB file read successfully, size:', epubData.length, 'bytes')
-      return {
-        content: base64Data, // 返回base64数据
-        fileName,
-        filePath,
-        fileType: 'epub'
-      }
-    }
-
-    // 处理Markdown和文本文件
-    const content = await fs.promises.readFile(filePath, 'utf-8')
-    console.log('Main: file read successfully:', fileName)
-    return {
-      content,
-      fileName,
-      filePath,
-      fileType
-    }
+    return await readDocument(filePath)
   } catch (error) {
     console.error('Main: read-file error:', error)
-    throw new Error(`读取文件失败: ${error.message}`)
+    throw new Error(copy.readFailed)
   }
 })
 
@@ -882,12 +656,12 @@ ipcMain.handle('scan-directory', async (event, dirPath) => {
   try {
     console.log('Main: scan-directory called with:', dirPath)
     if (!dirPath || typeof dirPath !== 'string') {
-      throw new Error(`无效的目录路径: ${dirPath}`)
+      throw new Error(copy.invalidDirectory)
     }
 
     const stat = await fs.promises.stat(dirPath)
     if (!stat.isDirectory()) {
-      throw new Error('提供的路径不是目录')
+      throw new Error(copy.notDirectory)
     }
 
     const files = await scanDirectory(dirPath)
@@ -895,59 +669,25 @@ ipcMain.handle('scan-directory', async (event, dirPath) => {
     return { files, rootPath: dirPath }
   } catch (error) {
     console.error('Main: scan-directory error:', error)
-    throw new Error(`扫描目录失败: ${error.message}`)
+    throw new Error(copy.scanFailed)
   }
 })
 
 ipcMain.handle('open-file-dialog', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
+    title: copy.openFile,
     properties: ['openFile'],
     filters: [
-      { name: 'Documents', extensions: ['md', 'markdown', 'pdf', 'epub', 'html', 'htm'] },
-      { name: 'Markdown Files', extensions: ['md', 'markdown'] },
-      { name: 'PDF Files', extensions: ['pdf'] },
-      { name: 'EPUB Files', extensions: ['epub'] },
-      { name: 'HTML Files', extensions: ['html', 'htm'] }
+      { name: copy.documents, extensions: ['md', 'markdown', 'pdf', 'epub', 'html', 'htm'] },
+      { name: copy.files('Markdown'), extensions: ['md', 'markdown'] },
+      { name: copy.files('PDF'), extensions: ['pdf'] },
+      { name: copy.files('EPUB'), extensions: ['epub'] },
+      { name: copy.files('HTML'), extensions: ['html', 'htm'] }
     ]
   })
 
   if (!result.canceled && result.filePaths.length > 0) {
-    const filePath = result.filePaths[0]
-    const ext = path.extname(filePath).toLowerCase()
-    const fileName = path.basename(filePath, ext)
-    const fileType = getFileTypeFromExtension(ext)
-
-    // 处理PDF文件 - 直接返回文件路径
-    if (fileType === 'pdf') {
-      return {
-        content: filePath, // 直接返回文件路径
-        fileName,
-        filePath,
-        fileType: 'pdf'
-      }
-    }
-
-    // 处理EPUB文件 - 读取文件并返回base64数据
-    if (fileType === 'epub') {
-      const epubData = await fs.promises.readFile(filePath)
-      const base64Data = epubData.toString('base64')
-      console.log('Main: EPUB file read from dialog, size:', epubData.length, 'bytes')
-      return {
-        content: base64Data, // 返回base64数据
-        fileName,
-        filePath,
-        fileType: 'epub'
-      }
-    }
-
-    // 处理Markdown、HTML和文本文件
-    const content = await fs.promises.readFile(filePath, 'utf-8')
-    return {
-      content,
-      fileName,
-      filePath,
-      fileType
-    }
+    return readDocument(result.filePaths[0])
   }
 
   return null
@@ -956,6 +696,7 @@ ipcMain.handle('open-file-dialog', async () => {
 // 打开文件夹对话框
 ipcMain.handle('open-directory-dialog', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
+    title: copy.openFolder,
     properties: ['openDirectory']
   })
 
@@ -979,7 +720,7 @@ ipcMain.handle('get-fullscreen', async () => {
 
 ipcMain.handle('open-markdown-editor', async (event, filePath) => {
   if (!mainWindow || event.sender.id !== mainWindow.webContents.id) {
-    throw new Error('Markdown editor can only be opened from the main window')
+    throw new Error(copy.editorOpen)
   }
 
   await openDomdEditorWindow(filePath)
@@ -1006,7 +747,7 @@ ipcMain.handle('domd:get-document-base-dir', async (event) => {
 ipcMain.handle('domd:read-image', async (event, imagePath) => {
   getDomdDocumentForSender(event.sender)
   if (!imagePath || typeof imagePath !== 'string') {
-    throw new Error('Invalid image path')
+    throw new Error(copy.invalidImage)
   }
 
   // 解码 URL 编码的路径（Markdown 解析器会将中文等非 ASCII 字符编码为 percent-encoding）
@@ -1020,7 +761,7 @@ ipcMain.handle('domd:read-image', async (event, imagePath) => {
   const ext = path.extname(decodedPath).toLowerCase()
   const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.svg', '.avif'])
   if (!imageExtensions.has(ext)) {
-    throw new Error(`Unsupported image format: ${ext}`)
+    throw new Error(copy.unsupportedImage)
   }
 
   const imageData = await fs.promises.readFile(decodedPath)
@@ -1037,10 +778,10 @@ ipcMain.on('domd:set-dirty', (event, dirty) => {
 ipcMain.handle('domd:save-document', async (event, content) => {
   const { document } = getDomdDocumentForSender(event.sender)
   if (typeof content !== 'string') {
-    throw new Error('Invalid document content')
+    throw new Error(copy.editorContent)
   }
   if (!isMarkdownDocumentPath(document.filePath)) {
-    throw new Error('DOMD editor only saves Markdown files')
+    throw new Error(copy.editorFile)
   }
 
   await fs.promises.writeFile(document.filePath, content, 'utf-8')
@@ -1077,7 +818,7 @@ ipcMain.handle('get-default-document-app-status', async () => {
       DEFAULT_DOCUMENT_APP_ASSOCIATIONS.map(item => ({ ...item, isDefault: false })),
       {
         success: false,
-        error: error.message || '无法读取默认打开方式。'
+        error: copy.defaultRead
       }
     )
   }
@@ -1093,7 +834,7 @@ ipcMain.handle('set-default-document-app', async () => {
       DEFAULT_DOCUMENT_APP_ASSOCIATIONS.map(item => ({ ...item, isDefault: false })),
       {
         success: false,
-        error: error.message || '设置默认打开方式失败。'
+        error: copy.defaultWrite
       }
     )
   }
@@ -1153,7 +894,7 @@ ipcMain.handle('classify-files', async (event, fileData) => {
     return { directories, markdownFiles }
   } catch (error) {
     console.error('Main: classify-files error:', error)
-    throw new Error(`文件分类失败: ${error.message}`)
+    throw new Error(copy.classifyFailed)
   }
 })
 
@@ -1167,7 +908,7 @@ ipcMain.handle('open-external', async (event, url) => {
     return true
   } catch (error) {
     console.error('Main: open-external error:', error)
-    throw new Error(`打开外部链接失败: ${error.message}`)
+    throw new Error(copy.linkFailed)
   }
 })
 
@@ -1203,14 +944,14 @@ ipcMain.handle('read-image', async (event, imagePath, markdownFilePath) => {
     try {
       await fs.promises.access(resolvedPath)
     } catch {
-      throw new Error(`图片文件不存在: ${resolvedPath}`)
+      return { success: false, code: 'notFound', error: copy.missingImage, path: resolvedPath }
     }
 
     // 检查是否为图片文件
     const ext = path.extname(resolvedPath).toLowerCase()
     const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.svg']
     if (!imageExtensions.includes(ext)) {
-      throw new Error(`不支持的图片格式: ${ext}`)
+      return { success: false, code: 'unsupported', extension: ext, error: copy.unsupportedImage, path: resolvedPath }
     }
 
     // 读取图片文件
@@ -1259,7 +1000,7 @@ ipcMain.handle('read-image', async (event, imagePath, markdownFilePath) => {
     console.error('Main: read-image error:', error)
     return {
       success: false,
-      error: error.message,
+      error: copy.imageFailed,
       path: imagePath
     }
   }
@@ -1287,33 +1028,10 @@ async function openFileInRenderer(filePath) {
   if (mainWindow && filePath) {
     console.log('Opening file via association:', filePath)
     try {
-      const ext = path.extname(filePath).toLowerCase()
-      const fileName = path.basename(filePath, ext)
-      const originalName = path.basename(filePath)
-
-      let content
-      let fileType
-
-      // 处理PDF文件 - 直接传递文件路径
-      if (ext === '.pdf') {
-        content = filePath // 直接传递路径
-        fileType = 'pdf'
-      } else if (ext === '.epub') {
-        // 处理EPUB文件 - 直接传递文件路径，由前端加载
-        content = filePath
-        fileType = 'epub'
-        console.log('Main: EPUB file path sent for association:', filePath)
-      } else {
-        content = await fs.promises.readFile(filePath, 'utf8')
-        fileType = getFileTypeFromExtension(ext)
-      }
-
+      const document = await readDocument(filePath, { epubAsPath: true })
       mainWindow.webContents.send('file-opened', {
-        content,
-        fileName,
-        originalName,
-        filePath,
-        fileType
+        ...document,
+        originalName: path.basename(filePath)
       })
     } catch (error) {
       console.error('Failed to read file:', error)
@@ -1414,8 +1132,10 @@ function getBundledPluginsDirCandidates() {
 
   if (process.resourcesPath) {
     candidates.unshift(path.join(process.resourcesPath, 'bundled-plugins'))
-    candidates.push(path.join(process.resourcesPath, 'app.asar', 'electron/bundled-plugins'))
-    candidates.push(path.join(process.resourcesPath, 'app.asar.unpacked', 'electron/bundled-plugins'))
+    if (app.isPackaged) {
+      candidates.push(path.join(process.resourcesPath, 'app.asar', 'electron/bundled-plugins'))
+      candidates.push(path.join(process.resourcesPath, 'app.asar.unpacked', 'electron/bundled-plugins'))
+    }
   }
 
   return [...new Set(candidates)]
@@ -1470,7 +1190,7 @@ async function listBundledPluginManifests() {
 
 async function resolvePluginDir(pluginId) {
   if (!pluginId || typeof pluginId !== 'string' || pluginId.includes('/') || pluginId.includes('\\') || pluginId.includes('..')) {
-    throw new Error('Invalid plugin id')
+    throw new Error(copy.invalidPlugin)
   }
 
   for (const bundledPluginsDir of getBundledPluginsDirCandidates()) {
@@ -1484,7 +1204,7 @@ async function resolvePluginDir(pluginId) {
   const pluginsDir = getPluginsDir()
   const pluginDir = path.resolve(pluginsDir, pluginId)
   if (!pluginDir.startsWith(path.resolve(pluginsDir) + path.sep)) {
-    throw new Error('Invalid plugin id')
+    throw new Error(copy.invalidPlugin)
   }
   return { pluginDir, bundled: false }
 }
@@ -1513,7 +1233,7 @@ ipcMain.handle('plugin:read-file', async (_event, pluginId, fileName) => {
   const { pluginDir } = await resolvePluginDir(pluginId)
   const filePath = path.resolve(pluginDir, fileName)
   if (!filePath.startsWith(pluginDir + path.sep) && filePath !== pluginDir) {
-    throw new Error('Path traversal detected')
+    throw new Error(copy.pluginPath)
   }
   const content = await fs.promises.readFile(filePath, 'utf-8')
   return { content, fileName, filePath, fileType: 'text' }
@@ -1560,10 +1280,10 @@ ipcMain.handle('plugin:save-settings', async (_event, pluginId, settings) => {
 })
 
 // Open file picker for plugin zip files
-ipcMain.handle('plugin:open-zip-dialog', async () => {
+ipcMain.handle('plugin:open-zip-dialog', async (_event, labels) => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: '选择插件文件',
-    filters: [{ name: 'HyperRead 插件', extensions: ['zip'] }],
+    title: labels?.title ?? '',
+    filters: [{ name: labels?.filterName || 'HyperRead (.zip)', extensions: ['zip'] }],
     properties: ['openFile']
   })
   return result.canceled ? null : result.filePaths[0]
@@ -1603,18 +1323,23 @@ ipcMain.handle('plugin:install-zip', async (_event, zipPath) => {
     try {
       manifest = JSON.parse(await fs.promises.readFile(manifestPath, 'utf-8'))
     } catch {
-      throw new Error('插件包中未找到有效的 manifest.json')
+      return { success: false, error: 'invalidManifest' }
     }
-    if (!manifest.id || typeof manifest.id !== 'string') {
-      throw new Error('manifest.json 中缺少 id 字段')
+    if (!manifest?.id || typeof manifest.id !== 'string') {
+      return { success: false, error: 'missingId' }
     }
-    if (!manifest.main) {
-      throw new Error('manifest.json 中缺少 main 字段')
+    if (!manifest.main || typeof manifest.main !== 'string') {
+      return { success: false, error: 'missingMain' }
     }
 
     // Validate main file exists
     const mainFilePath = path.join(extractedRoot, manifest.main)
-    await fs.promises.access(mainFilePath)
+    try {
+      await fs.promises.access(mainFilePath)
+    } catch (error) {
+      if (error.code === 'ENOENT') return { success: false, error: 'missingEntry' }
+      throw error
+    }
 
     // Move to final destination (replace if exists)
     const targetDir = path.join(pluginsDir, manifest.id)
@@ -1631,12 +1356,12 @@ ipcMain.handle('plugin:install-zip', async (_event, zipPath) => {
 ipcMain.handle('plugin:uninstall', async (_event, pluginId) => {
   const resolved = await resolvePluginDir(pluginId)
   if (resolved.bundled) {
-    throw new Error('Bundled plugins cannot be uninstalled')
+    throw new Error(copy.bundledPlugin)
   }
 
   const pluginsDir = getPluginsDir()
   const pluginDir = path.resolve(pluginsDir, pluginId)
   // Security check
-  if (!pluginDir.startsWith(pluginsDir + path.sep)) throw new Error('Invalid plugin id')
+  if (!pluginDir.startsWith(pluginsDir + path.sep)) throw new Error(copy.invalidPlugin)
   await fs.promises.rm(pluginDir, { recursive: true, force: true })
 })

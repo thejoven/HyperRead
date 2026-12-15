@@ -176,29 +176,6 @@ class EpubReadingProgressService {
       maxRecords: EpubReadingProgressService.MAX_RECORDS
     }
   }
-
-  /**
-   * 格式化最后阅读时间为友好的显示文本
-   */
-  formatLastReadTime(date: Date): string {
-    const now = new Date()
-    const diffMs = now.getTime() - date.getTime()
-    const diffMins = Math.floor(diffMs / (1000 * 60))
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-
-    if (diffMins < 1) {
-      return '刚刚'
-    } else if (diffMins < 60) {
-      return `${diffMins} 分钟前`
-    } else if (diffHours < 24) {
-      return `${diffHours} 小时前`
-    } else if (diffDays < 7) {
-      return `${diffDays} 天前`
-    } else {
-      return date.toLocaleDateString()
-    }
-  }
 }
 
 // 导出单例实例

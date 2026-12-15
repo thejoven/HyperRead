@@ -1160,17 +1160,143 @@ var Ut = b.parse;
 var Kt = x.lex;
 
 // src/main.js
+var strings = {
+  zh: {
+    title: "AI \u52A9\u624B",
+    settings: "AI \u52A9\u624B\u8BBE\u7F6E",
+    clear: "\u6E05\u7A7A\u5BF9\u8BDD",
+    custom: "\u81EA\u5B9A\u4E49",
+    copy: "\u590D\u5236",
+    copied: "\u5DF2\u590D\u5236",
+    copyCode: "\u590D\u5236\u4EE3\u7801",
+    send: "\u53D1\u9001",
+    welcome: "\u6B22\u8FCE\u4F7F\u7528 AI \u52A9\u624B",
+    greeting: "\u4F60\u597D\uFF0C\u6709\u4EC0\u4E48\u53EF\u4EE5\u5E2E\u4F60\uFF1F",
+    setup: "\u8BF7\u5728\u8BBE\u7F6E \u2192 \u63D2\u4EF6 \u2192 AI \u52A9\u624B\u4E2D\u914D\u7F6E API",
+    reading: (name) => `\u6B63\u5728\u9605\u8BFB\u300C${name}\u300D\uFF0C\u53EF\u4EE5\u63D0\u95EE\u5173\u4E8E\u8BE5\u6587\u6863\u7684\u4EFB\u4F55\u95EE\u9898`,
+    openDocument: "\u6253\u5F00\u6587\u6863\u540E\uFF0C\u6211\u53EF\u4EE5\u5E2E\u4F60\u5206\u6790\u548C\u7406\u89E3\u5185\u5BB9",
+    suggestions: "\u5EFA\u8BAE\u63D0\u95EE",
+    questions: ["\u8FD9\u7BC7\u6587\u6863\u7684\u4E3B\u8981\u5185\u5BB9\u662F\u4EC0\u4E48\uFF1F", "\u5E2E\u6211\u603B\u7ED3\u4E00\u4E0B\u5173\u952E\u8981\u70B9", "\u6587\u6863\u4E2D\u6709\u54EA\u4E9B\u91CD\u8981\u7684\u6982\u5FF5\uFF1F", "\u5E2E\u6211\u627E\u51FA\u6587\u6863\u4E2D\u7684\u7ED3\u8BBA"],
+    chooseRole: "\u9009\u62E9\u89D2\u8272",
+    message: "\u53D1\u9001\u6D88\u606F... (Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C)",
+    configure: "\u8BF7\u5148\u914D\u7F6E API...",
+    error: "\u9519\u8BEF",
+    notConfigured: "\u672A\u914D\u7F6E AI \u670D\u52A1",
+    apiError: "API \u9519\u8BEF",
+    invalidResponse: "\u65E0\u6CD5\u89E3\u6790\u54CD\u5E94",
+    missingKey: "\u8BF7\u586B\u5199 API Key",
+    missingModel: "\u8BF7\u586B\u5199\u6A21\u578B\u540D\u79F0",
+    missingUrl: "\u8BF7\u586B\u5199 API URL",
+    protocol: "API URL \u5FC5\u987B\u4EE5 http:// \u6216 https:// \u5F00\u5934",
+    invalidUrl: "API URL \u5FC5\u987B\u662F\u5B8C\u6574\u5730\u5740\uFF0C\u4F8B\u5982 https://api.openai.com/v1/chat/completions",
+    tabs: { api: "API \u914D\u7F6E", roles: "\u89D2\u8272\u7BA1\u7406", history: "\u5BF9\u8BDD\u5386\u53F2" },
+    test: "\u6D4B\u8BD5\u8FDE\u63A5",
+    testing: "\u6D4B\u8BD5\u4E2D...",
+    connecting: "\u6B63\u5728\u8FDE\u63A5...",
+    connected: "\u2713 \u8FDE\u63A5\u6210\u529F",
+    failed: "\u2717 \u8FDE\u63A5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u914D\u7F6E",
+    saved: "\u2713 \u914D\u7F6E\u5DF2\u4FDD\u5B58",
+    keyHint: "\u5BC6\u94A5\u4EC5\u4FDD\u5B58\u5728\u672C\u673A\u63D2\u4EF6\u8BBE\u7F6E\u4E2D",
+    urlHint: "\u517C\u5BB9 OpenAI Chat Completions \u7684\u63A5\u53E3\u5730\u5740",
+    model: "\u6A21\u578B\u540D\u79F0",
+    modelHint: "\u4F8B\u5982 gpt-4o\u3001deepseek-chat \u6216\u81EA\u5B9A\u4E49\u6A21\u578B\u540D",
+    save: "\u4FDD\u5B58",
+    edit: "\u7F16\u8F91",
+    cancel: "\u53D6\u6D88",
+    remove: "\u5220\u9664",
+    defaultRole: "\u9ED8\u8BA4",
+    roleName: "\u540D\u79F0",
+    description: "\u63CF\u8FF0",
+    optionalDescription: "\u89D2\u8272\u63CF\u8FF0\uFF08\u53EF\u9009\uFF09",
+    prompt: "\u7CFB\u7EDF\u63D0\u793A\u8BCD",
+    promptHint: "\u7528\u4E8E\u63A7\u5236\u8BE5\u89D2\u8272\u56DE\u7B54\u65F6\u7684\u8BED\u6C14\u548C\u4EFB\u52A1\u8FB9\u754C",
+    addRole: "+ \u6DFB\u52A0\u81EA\u5B9A\u4E49\u89D2\u8272",
+    newRole: "\u65B0\u89D2\u8272",
+    today: "\u4ECA\u5929",
+    yesterday: "\u6628\u5929",
+    conversations: (n) => `\u5171 <strong>${n}</strong> \u6BB5\u5BF9\u8BDD\u5386\u53F2\uFF08\u6700\u591A\u4FDD\u7559 100 \u6BB5\uFF09`,
+    messages: (n) => `${n} \u6761\u6D88\u606F`,
+    empty: "\u6682\u65E0\u5BF9\u8BDD\u5386\u53F2",
+    clearAll: "\u6E05\u7A7A\u5168\u90E8",
+    confirmClear: "\u786E\u5B9A\u8981\u6E05\u7A7A\u6240\u6709\u5BF9\u8BDD\u5386\u53F2\u5417\uFF1F",
+    export: "\u5BFC\u51FA\u5907\u4EFD"
+  },
+  en: {
+    title: "AI Assistant",
+    settings: "AI Assistant Settings",
+    clear: "Clear conversation",
+    custom: "Custom",
+    copy: "Copy",
+    copied: "Copied",
+    copyCode: "Copy code",
+    send: "Send",
+    welcome: "Welcome to AI Assistant",
+    greeting: "How can I help?",
+    setup: "Set up your API in Settings \u2192 Plugins \u2192 AI Assistant.",
+    reading: (name) => `Ask me anything about \u201C${name}\u201D.`,
+    openDocument: "Open a document for help understanding its contents.",
+    suggestions: "Suggested questions",
+    questions: ["What is this document about?", "Summarize the key points.", "What are the main concepts?", "Find the conclusions in this document."],
+    chooseRole: "Choose a role",
+    message: "Enter to send, Shift+Enter for a new line",
+    configure: "Set up your API first\u2026",
+    error: "Error",
+    notConfigured: "AI service is not configured.",
+    apiError: "API error",
+    invalidResponse: "Could not read the response.",
+    missingKey: "Enter an API key.",
+    missingModel: "Enter a model name.",
+    missingUrl: "Enter an API URL.",
+    protocol: "The API URL must start with http:// or https://.",
+    invalidUrl: "Enter a full API URL, such as https://api.openai.com/v1/chat/completions.",
+    tabs: { api: "API settings", roles: "Roles", history: "History" },
+    test: "Test connection",
+    testing: "Testing\u2026",
+    connecting: "Connecting\u2026",
+    connected: "\u2713 Connected",
+    failed: "\u2717 Connection failed. Check your settings.",
+    saved: "\u2713 Settings saved",
+    keyHint: "Your key is stored only in the local plugin settings.",
+    urlHint: "An OpenAI Chat Completions compatible endpoint.",
+    model: "Model name",
+    modelHint: "Use gpt-4o, deepseek-chat, or a custom model name.",
+    save: "Save",
+    edit: "Edit",
+    cancel: "Cancel",
+    remove: "Delete",
+    defaultRole: "Default",
+    roleName: "Name",
+    description: "Description",
+    optionalDescription: "Role description (optional)",
+    prompt: "System prompt",
+    promptHint: "Sets the tone and scope of this role\u2019s responses.",
+    addRole: "+ Add custom role",
+    newRole: "New role",
+    today: "Today",
+    yesterday: "Yesterday",
+    conversations: (n) => `<strong>${n}</strong> ${n === 1 ? "conversation" : "conversations"} (up to 100 saved)`,
+    messages: (n) => `${n} ${n === 1 ? "message" : "messages"}`,
+    empty: "No conversation history yet.",
+    clearAll: "Clear all",
+    confirmClear: "Clear all conversation history?",
+    export: "Export backup"
+  }
+};
+function language(container) {
+  return (container?.lang || document.documentElement.lang).startsWith("en") ? "en" : "zh";
+}
 k.use({
   breaks: true,
   gfm: true,
   renderer: {
     code(code, lang) {
-      const language = (lang || "text").trim();
+      if (typeof code === "object") ({ text: code, lang } = code);
+      const syntax = (lang || "text").trim().replace(/[&"<>]/g, "");
       const escaped = code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      return `<div class="ai-code-block" data-lang="${language}">
+      return `<div class="ai-code-block" data-lang="${syntax}">
         <div class="ai-code-header">
-          <span class="ai-code-lang">${language}</span>
-          <button class="ai-code-copy" title="\u590D\u5236\u4EE3\u7801" onclick="(function(btn){
+          <span class="ai-code-lang">${syntax}</span>
+          <button class="ai-code-copy" title="${strings[language()].copyCode}" onclick="(function(btn){
             const code = btn.closest('.ai-code-block').querySelector('code').innerText;
             navigator.clipboard.writeText(code).then(()=>{
               btn.innerHTML='${ICON_CHECK}';
@@ -1178,11 +1304,11 @@ k.use({
             });
           })(this)">${ICON_COPY}</button>
         </div>
-        <pre><code class="ai-code language-${language}">${escaped}</code></pre>
+        <pre><code class="ai-code language-${syntax}">${escaped}</code></pre>
       </div>`;
     },
     codespan(code) {
-      return `<code class="ai-inline-code">${code}</code>`;
+      return `<code class="ai-inline-code">${typeof code === "string" ? code : code.text}</code>`;
     }
   }
 });
@@ -1915,18 +2041,18 @@ function hashContent(content) {
   }
   return h2.toString(36);
 }
-function getConfigError(config) {
-  if (!String(config.apiKey || "").trim()) return "\u8BF7\u586B\u5199 API Key";
-  if (!String(config.model || "").trim()) return "\u8BF7\u586B\u5199\u6A21\u578B\u540D\u79F0";
+function getConfigError(config, t = strings[language()]) {
+  if (!String(config.apiKey || "").trim()) return t.missingKey;
+  if (!String(config.model || "").trim()) return t.missingModel;
   const apiUrl = String(config.apiUrl || "").trim();
-  if (!apiUrl) return "\u8BF7\u586B\u5199 API URL";
+  if (!apiUrl) return t.missingUrl;
   try {
     const url = new URL(apiUrl);
     if (url.protocol !== "http:" && url.protocol !== "https:") {
-      return "API URL \u5FC5\u987B\u4EE5 http:// \u6216 https:// \u5F00\u5934";
+      return t.protocol;
     }
   } catch {
-    return "API URL \u5FC5\u987B\u662F\u5B8C\u6574\u5730\u5740\uFF0C\u4F8B\u5982 https://api.openai.com/v1/chat/completions";
+    return t.invalidUrl;
   }
   return null;
 }
@@ -2004,12 +2130,28 @@ function defaultRoles() {
     }
   ];
 }
+var originalRoles = defaultRoles();
+var englishRoles = {
+  default: { name: "Document assistant", description: "Analyze documents and answer questions" },
+  translator: { name: "Translator", description: "Translate document contents accurately" },
+  summarizer: { name: "Summarizer", description: "Extract key points and create concise summaries" },
+  coder: { name: "Coding assistant", description: "Analyze code and answer technical questions" }
+};
+function roleLabels(role, lang) {
+  const original = originalRoles.find((item) => item.id === role.id);
+  if (lang !== "en" || !original) return role;
+  const labels = englishRoles[role.id];
+  return {
+    name: role.name === original.name ? labels.name : role.name,
+    description: role.description === original.description ? labels.description : role.description
+  };
+}
 var AiService = class {
   constructor(config) {
     this.config = config;
   }
   async send(messages) {
-    if (!this.config.isConfigured) throw new Error("\u672A\u914D\u7F6E AI \u670D\u52A1");
+    if (!this.config.isConfigured) throw new Error(strings[language()].notConfigured);
     const apiUrl = getValidatedApiUrl(this.config);
     const res = await fetch(apiUrl, {
       method: "POST",
@@ -2019,10 +2161,10 @@ var AiService = class {
       },
       body: JSON.stringify({ model: this.config.model, messages, temperature: 0.7, max_tokens: 2e3 })
     });
-    if (!res.ok) throw new Error(`API \u9519\u8BEF ${res.status}: ${await res.text()}`);
+    if (!res.ok) throw new Error(`${strings[language()].apiError} ${res.status}: ${await res.text()}`);
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content || data.content?.[0]?.text || data.response || data.text;
-    if (!text) throw new Error("\u65E0\u6CD5\u89E3\u6790\u54CD\u5E94");
+    if (!text) throw new Error(strings[language()].invalidResponse);
     return text;
   }
   async test() {
@@ -2042,26 +2184,28 @@ function h(tag, cls, ...children) {
   }
   return el;
 }
-function fmtTime(d2) {
-  return new Date(d2).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+function fmtTime(d2, lang) {
+  return new Date(d2).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
 }
-function fmtDate(d2) {
+function fmtDate(d2, lang) {
   const now = /* @__PURE__ */ new Date(), dd = new Date(d2);
   const diffDays = Math.floor((now - dd) / 864e5);
-  if (diffDays === 0) return "\u4ECA\u5929";
-  if (diffDays === 1) return "\u6628\u5929";
-  return dd.toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
+  if (diffDays === 0) return strings[lang].today;
+  if (diffDays === 1) return strings[lang].yesterday;
+  return dd.toLocaleDateString(lang, { month: "short", day: "numeric" });
 }
 function buildChatPanel(container, state) {
+  const lang = language(container);
+  const t = strings[lang];
   container.classList.add("ai-panel");
   const header = h("div", "ai-header");
   const titleWrap = h("div", "");
   titleWrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;";
-  const title = h("div", "ai-header-title", "AI \u52A9\u624B");
+  const title = h("div", "ai-header-title", t.title);
   const subTitle = h("div", "ai-header-sub", "");
   titleWrap.append(title, subTitle);
   const btnClear = h("button", "ai-icon-btn");
-  btnClear.title = "\u6E05\u7A7A\u5BF9\u8BDD";
+  btnClear.title = t.clear;
   btnClear.innerHTML = ICON_TRASH;
   header.append(titleWrap, btnClear);
   container.append(header);
@@ -2072,7 +2216,7 @@ function buildChatPanel(container, state) {
     statusBar.innerHTML = "";
     if (state.config.isConfigured) {
       const dot = h("div", "ai-status-dot");
-      const label = h("span", "", `\u81EA\u5B9A\u4E49 \xB7 ${state.config.model}`);
+      const label = h("span", "", `${t.custom} \xB7 ${state.config.model}`);
       statusBar.append(dot, label);
       statusBar.style.display = "flex";
     } else {
@@ -2082,13 +2226,12 @@ function buildChatPanel(container, state) {
   refreshStatus();
   const msgArea = h("div", "ai-messages");
   container.append(msgArea);
-  let currentMessages = [];
   function typewrite(el, text, speed = 12) {
     return new Promise((resolve) => {
       const words = text.split(/(\s+)/);
       let i = 0;
       const tick = () => {
-        if (i >= words.length) {
+        if (state._renderMessages !== renderMessages || i >= words.length) {
           resolve();
           return;
         }
@@ -2124,7 +2267,7 @@ function buildChatPanel(container, state) {
       }
     }
     const actions = makeBubbleActions(msg);
-    const meta = h("div", "ai-meta", fmtTime(msg.timestamp));
+    const meta = h("div", "ai-meta", fmtTime(msg.timestamp, lang));
     wrap.append(bubble, actions, meta);
     row.append(wrap);
     if (isUser) {
@@ -2137,12 +2280,12 @@ function buildChatPanel(container, state) {
   function makeBubbleActions(msg) {
     const actions = h("div", "ai-bubble-actions");
     const copyBtn = h("button", "ai-bubble-action-btn");
-    copyBtn.innerHTML = `${ICON_COPY} <span>\u590D\u5236</span>`;
+    copyBtn.innerHTML = `${ICON_COPY} <span>${t.copy}</span>`;
     copyBtn.onclick = () => {
       navigator.clipboard.writeText(msg.content).then(() => {
-        copyBtn.innerHTML = `${ICON_CHECK} <span>\u5DF2\u590D\u5236</span>`;
+        copyBtn.innerHTML = `${ICON_CHECK} <span>${t.copied}</span>`;
         setTimeout(() => {
-          copyBtn.innerHTML = `${ICON_COPY} <span>\u590D\u5236</span>`;
+          copyBtn.innerHTML = `${ICON_COPY} <span>${t.copy}</span>`;
         }, 1500);
       });
     };
@@ -2162,25 +2305,24 @@ function buildChatPanel(container, state) {
     const wrap = h("div", "ai-welcome");
     const icon = h("div", "ai-welcome-icon");
     icon.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><circle cx="8" cy="16" r="1" fill="currentColor"/><circle cx="16" cy="16" r="1" fill="currentColor"/></svg>`;
-    const titleEl = h("h4", "ai-welcome-title", state.config.isConfigured ? "\u4F60\u597D\uFF0C\u6709\u4EC0\u4E48\u53EF\u4EE5\u5E2E\u4F60\uFF1F" : "\u6B22\u8FCE\u4F7F\u7528 AI \u52A9\u624B");
+    const titleEl = h("h4", "ai-welcome-title", state.config.isConfigured ? t.greeting : t.welcome);
     const desc = h("p", "ai-welcome-desc");
     if (!state.config.isConfigured) {
-      desc.textContent = "\u8BF7\u5728\u8BBE\u7F6E \u2192 \u63D2\u4EF6 \u2192 AI \u52A9\u624B\u8BBE\u7F6E \u4E2D\u914D\u7F6E API";
+      desc.textContent = t.setup;
       wrap.append(icon, titleEl, desc);
       return wrap;
     }
     if (state.currentDocument) {
-      desc.textContent = `\u6B63\u5728\u9605\u8BFB\u300C${state.currentDocument.fileName}\u300D\uFF0C\u53EF\u4EE5\u63D0\u95EE\u5173\u4E8E\u8BE5\u6587\u6863\u7684\u4EFB\u4F55\u95EE\u9898`;
+      desc.textContent = t.reading(state.currentDocument.fileName);
     } else {
-      desc.textContent = "\u6253\u5F00\u6587\u6863\u540E\uFF0C\u6211\u53EF\u4EE5\u5E2E\u4F60\u5206\u6790\u548C\u7406\u89E3\u5185\u5BB9";
+      desc.textContent = t.openDocument;
     }
     wrap.append(icon, titleEl, desc);
     if (state.currentDocument) {
       const sugs = h("div", "ai-suggestions");
-      const label = h("p", "ai-sug-label", "\u5EFA\u8BAE\u63D0\u95EE");
+      const label = h("p", "ai-sug-label", t.suggestions);
       sugs.append(label);
-      const questions = ["\u8FD9\u7BC7\u6587\u6863\u7684\u4E3B\u8981\u5185\u5BB9\u662F\u4EC0\u4E48\uFF1F", "\u5E2E\u6211\u603B\u7ED3\u4E00\u4E0B\u5173\u952E\u8981\u70B9", "\u6587\u6863\u4E2D\u6709\u54EA\u4E9B\u91CD\u8981\u7684\u6982\u5FF5\uFF1F", "\u5E2E\u6211\u627E\u51FA\u6587\u6863\u4E2D\u7684\u7ED3\u8BBA"];
-      questions.forEach((q2) => {
+      t.questions.forEach((q2) => {
         const btn = h("button", "ai-sug-btn", q2);
         btn.onclick = () => {
           textarea.value = q2;
@@ -2195,7 +2337,7 @@ function buildChatPanel(container, state) {
   }
   async function renderMessages(animateLast = false) {
     msgArea.innerHTML = "";
-    const display = currentMessages.filter((m2) => m2.role !== "system");
+    const display = state.messages.filter((m2) => m2.role !== "system");
     if (display.length === 0) {
       msgArea.append(buildWelcome());
       return;
@@ -2209,7 +2351,7 @@ function buildChatPanel(container, state) {
       if (animate && result.startTypewrite) {
         await result.startTypewrite();
         const bubble = result.row.querySelector(".ai-bubble");
-        const meta = h("div", "ai-meta", fmtTime(msg.timestamp));
+        const meta = h("div", "ai-meta", fmtTime(msg.timestamp, lang));
         result.row.querySelector(".ai-bubble-wrap").append(meta);
       }
     }
@@ -2237,9 +2379,9 @@ Answer questions based on this document.`;
   function loadDocMsgs() {
     if (state.currentDocument) {
       const saved = getDocMessages(state, state.currentDocument.filePath, state.currentDocument.content);
-      currentMessages = saved.length > 0 ? saved : [buildSystemMsg()];
+      state.messages = saved.length > 0 ? saved : [buildSystemMsg()];
     } else {
-      currentMessages = [buildSystemMsg()];
+      state.messages = [buildSystemMsg()];
     }
     renderMessages();
   }
@@ -2256,20 +2398,21 @@ Answer questions based on this document.`;
   let roleDropOpen = false;
   const refreshRoleBtn = () => {
     const cur = state.roles.find((r) => r.id === state.selectedRoleId) || state.roles[0];
-    roleName.textContent = cur?.name || "\u9009\u62E9\u89D2\u8272";
+    roleName.textContent = cur ? roleLabels(cur, lang).name : t.chooseRole;
   };
   refreshRoleBtn();
   const openRoleDrop = () => {
     roleDrop.innerHTML = "";
     state.roles.forEach((role) => {
       const item = h("button", `ai-role-item${role.id === state.selectedRoleId ? " active" : ""}`);
-      const nameEl = h("span", "ai-role-item-name", role.name);
+      const labels = roleLabels(role, lang);
+      const nameEl = h("span", "ai-role-item-name", labels.name);
       item.append(nameEl);
-      if (role.description) item.append(h("span", "ai-role-item-desc", role.description));
+      if (labels.description) item.append(h("span", "ai-role-item-desc", labels.description));
       item.onclick = () => {
         state.selectedRoleId = role.id;
         const sysMsg = buildSystemMsg();
-        currentMessages = [sysMsg, ...currentMessages.filter((m2) => m2.role !== "system")];
+        state.messages = [sysMsg, ...state.messages.filter((m2) => m2.role !== "system")];
         refreshRoleBtn();
         roleDrop.style.display = "none";
         roleDropOpen = false;
@@ -2285,18 +2428,19 @@ Answer questions based on this document.`;
       roleDrop.style.display = "block";
     } else roleDrop.style.display = "none";
   };
-  document.addEventListener("click", (e) => {
+  const closeRoleDrop = (e) => {
     if (!roleBar.contains(e.target)) {
       roleDrop.style.display = "none";
       roleDropOpen = false;
     }
-  });
+  };
+  document.addEventListener("click", closeRoleDrop);
   roleBar.append(roleBtn, roleDrop);
   inputArea.append(roleBar);
   const inputRow = h("div", "ai-input-row");
   const textarea = document.createElement("textarea");
   textarea.className = "ai-textarea";
-  textarea.placeholder = state.config.isConfigured ? "\u53D1\u9001\u6D88\u606F... (Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C)" : "\u8BF7\u5148\u914D\u7F6E API...";
+  textarea.placeholder = state.config.isConfigured ? t.message : t.configure;
   textarea.disabled = !state.config.isConfigured;
   textarea.rows = 1;
   const autoResize = () => {
@@ -2305,33 +2449,34 @@ Answer questions based on this document.`;
   };
   textarea.addEventListener("input", autoResize);
   const sendBtn = h("button", "ai-send-btn");
+  sendBtn.title = t.send;
   sendBtn.innerHTML = ICON_SEND;
   sendBtn.disabled = !state.config.isConfigured;
   const doSend = async () => {
     const text = textarea.value.trim();
     if (!text || state.isLoading || !state.config.isConfigured) return;
     const userMsg = { id: Date.now().toString(), role: "user", content: text, timestamp: /* @__PURE__ */ new Date() };
-    currentMessages.push(userMsg);
+    state.messages.push(userMsg);
     textarea.value = "";
     autoResize();
     state.isLoading = true;
     renderMessages();
     try {
       const svc = new AiService(state.config);
-      const aiText = await svc.send(currentMessages.map((m2) => ({ role: m2.role, content: m2.content })));
+      const aiText = await svc.send(state.messages.map((m2) => ({ role: m2.role, content: m2.content })));
       const aiMsg = { id: (Date.now() + 1).toString(), role: "assistant", content: aiText, timestamp: /* @__PURE__ */ new Date() };
-      currentMessages.push(aiMsg);
+      state.messages.push(aiMsg);
       state.isLoading = false;
       if (state.currentDocument) {
-        saveDocMessages(state, state.currentDocument.filePath, state.currentDocument.fileName, currentMessages, state.currentDocument.content);
+        saveDocMessages(state, state.currentDocument.filePath, state.currentDocument.fileName, state.messages, state.currentDocument.content);
       }
       saveData(state);
-      renderMessages(true);
+      state._renderMessages?.(true);
     } catch (e) {
-      const errMsg = { id: (Date.now() + 1).toString(), role: "assistant", content: `**\u9519\u8BEF**\uFF1A${e.message}`, timestamp: /* @__PURE__ */ new Date() };
-      currentMessages.push(errMsg);
+      const errMsg = { id: (Date.now() + 1).toString(), role: "assistant", content: `**${strings[language()].error}**: ${e.message}`, timestamp: /* @__PURE__ */ new Date() };
+      state.messages.push(errMsg);
       state.isLoading = false;
-      renderMessages();
+      state._renderMessages?.();
     }
   };
   const submitExternalPrompt = (text) => {
@@ -2365,9 +2510,9 @@ Answer questions based on this document.`;
   const refreshHeaderTitle = () => {
     if (state.currentDocument) {
       title.textContent = state.currentDocument.fileName;
-      subTitle.textContent = "AI \u52A9\u624B";
+      subTitle.textContent = t.title;
     } else {
-      title.textContent = "AI \u52A9\u624B";
+      title.textContent = t.title;
       subTitle.textContent = "";
     }
   };
@@ -2377,44 +2522,61 @@ Answer questions based on this document.`;
       delete state.conversations[genDocKey(state.currentDocument.filePath)];
       saveData(state);
     }
-    currentMessages = [buildSystemMsg()];
+    state.messages = [buildSystemMsg()];
     renderMessages();
   };
   const onDocOpen = (fileData) => {
     state.currentDocument = fileData;
     refreshHeaderTitle();
     refreshStatus();
-    textarea.placeholder = state.config.isConfigured ? "\u53D1\u9001\u6D88\u606F... (Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C)" : "\u8BF7\u5148\u914D\u7F6E API...";
+    textarea.placeholder = state.config.isConfigured ? t.message : t.configure;
     textarea.disabled = !state.config.isConfigured;
     sendBtn.disabled = !state.config.isConfigured;
     loadDocMsgs();
   };
   state.api.on("document:open", onDocOpen);
-  loadDocMsgs();
+  state._renderMessages = renderMessages;
+  const previous = state._chatDraft;
+  state._chatDraft = null;
+  if (previous && previous.document === state.currentDocument && previous.lang !== lang) {
+    textarea.value = previous.text;
+    autoResize();
+    renderMessages();
+    msgArea.scrollTop = previous.scrollTop;
+  } else {
+    loadDocMsgs();
+  }
   return () => {
+    document.removeEventListener("click", closeRoleDrop);
     state.api.off("document:open", onDocOpen);
+    state._chatDraft = { document: state.currentDocument, lang, text: textarea.value, scrollTop: msgArea.scrollTop };
+    state._renderMessages = null;
     if (state._externalSubmitPrompt === submitExternalPrompt) {
       state._externalSubmitPrompt = null;
     }
   };
 }
 function buildSettingsPanel(container, state) {
+  const lang = language(container);
+  const t = strings[lang];
+  const draft = state._settingsDraft?.lang !== lang ? state._settingsDraft : null;
+  state._settingsDraft = null;
   container.classList.add("ai-settings");
   const tabNames = ["api", "roles", "history"];
-  const tabLabels = { api: "API \u914D\u7F6E", roles: "\u89D2\u8272\u7BA1\u7406", history: "\u5BF9\u8BDD\u5386\u53F2" };
-  let activeTab = "api";
+  const tabLabels = t.tabs;
+  let activeTab = draft?.activeTab || "api";
   const tabBar = h("div", "ai-settings-tabs");
   const tabBtns = {};
-  tabNames.forEach((t) => {
-    const btn = h("button", `ai-settings-tab${t === activeTab ? " active" : ""}`, tabLabels[t]);
+  tabNames.forEach((t2) => {
+    const btn = h("button", `ai-settings-tab${t2 === activeTab ? " active" : ""}`, tabLabels[t2]);
     btn.onclick = () => {
-      activeTab = t;
+      activeTab = t2;
       tabNames.forEach((name) => {
-        tabBtns[name].className = `ai-settings-tab${name === t ? " active" : ""}`;
-        panels[name].style.display = name === t ? "" : "none";
+        tabBtns[name].className = `ai-settings-tab${name === t2 ? " active" : ""}`;
+        panels[name].style.display = name === t2 ? "" : "none";
       });
     };
-    tabBtns[t] = btn;
+    tabBtns[t2] = btn;
     tabBar.append(btn);
   });
   container.append(tabBar);
@@ -2426,23 +2588,24 @@ function buildSettingsPanel(container, state) {
     label.append(h("span", "ai-setting-title", title));
     if (desc) label.append(h("p", "ai-setting-desc", desc));
     row.append(label, h("div", "ai-setting-control"));
+    controlEl.setAttribute("aria-label", title);
     row.lastChild.append(controlEl);
     return row;
   };
   const apiKeyInp = document.createElement("input");
   apiKeyInp.type = "password";
   apiKeyInp.className = "ai-input";
-  apiKeyInp.value = state.config.apiKey || "";
+  apiKeyInp.value = draft?.apiKey ?? state.config.apiKey ?? "";
   apiKeyInp.placeholder = "sk-...";
   const apiUrlInp = document.createElement("input");
   apiUrlInp.type = "url";
   apiUrlInp.className = "ai-input";
-  apiUrlInp.value = state.config.apiUrl || "";
+  apiUrlInp.value = draft?.apiUrl ?? state.config.apiUrl ?? "";
   apiUrlInp.placeholder = "https://api.openai.com/v1/chat/completions";
   const modelInp = document.createElement("input");
   modelInp.type = "text";
   modelInp.className = "ai-input";
-  modelInp.value = state.config.model || "";
+  modelInp.value = draft?.model ?? state.config.model ?? "";
   modelInp.placeholder = "gpt-4o";
   const statusMsg = h("div", "ai-status-msg");
   const setStatus = (type, text) => {
@@ -2451,7 +2614,7 @@ function buildSettingsPanel(container, state) {
     statusMsg.style.display = "block";
   };
   const btnRow = h("div", "ai-settings-actions");
-  const testBtn = h("button", "ai-btn", "\u6D4B\u8BD5\u8FDE\u63A5");
+  const testBtn = h("button", "ai-btn", t.test);
   testBtn.onclick = async () => {
     const cfg = {
       apiKey: apiKeyInp.value.trim(),
@@ -2459,37 +2622,37 @@ function buildSettingsPanel(container, state) {
       model: modelInp.value.trim(),
       isConfigured: true
     };
-    const configError = getConfigError(cfg);
+    const configError = getConfigError(cfg, t);
     if (configError) {
       setStatus("error", configError);
       return;
     }
     testBtn.disabled = true;
-    testBtn.textContent = "\u6D4B\u8BD5\u4E2D...";
-    setStatus("info", "\u6B63\u5728\u8FDE\u63A5...");
+    testBtn.textContent = t.testing;
+    setStatus("info", t.connecting);
     const ok = await new AiService(cfg).test();
     testBtn.disabled = false;
-    testBtn.textContent = "\u6D4B\u8BD5\u8FDE\u63A5";
-    setStatus(ok ? "success" : "error", ok ? "\u2713 \u8FDE\u63A5\u6210\u529F" : "\u2717 \u8FDE\u63A5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u914D\u7F6E");
+    testBtn.textContent = t.test;
+    setStatus(ok ? "success" : "error", ok ? t.connected : t.failed);
   };
-  const saveBtn = h("button", "ai-btn primary", "\u4FDD\u5B58");
+  const saveBtn = h("button", "ai-btn primary", t.save);
   saveBtn.onclick = () => {
     const nextConfig = {
       apiKey: apiKeyInp.value.trim(),
       apiUrl: apiUrlInp.value.trim(),
       model: modelInp.value.trim()
     };
-    const configError = getConfigError(nextConfig);
+    const configError = getConfigError(nextConfig, t);
     state.config = { ...nextConfig, isConfigured: !configError };
     saveData(state);
-    setStatus(configError ? "error" : "success", configError || "\u2713 \u914D\u7F6E\u5DF2\u4FDD\u5B58");
+    setStatus(configError ? "error" : "success", configError || t.saved);
   };
   btnRow.append(testBtn, saveBtn);
   const apiTable = h("div", "ai-settings-table");
   apiTable.append(
-    mkSettingRow("API Key", "\u5BC6\u94A5\u4EC5\u4FDD\u5B58\u5728\u672C\u673A\u63D2\u4EF6\u8BBE\u7F6E\u4E2D", apiKeyInp),
-    mkSettingRow("API URL", "\u517C\u5BB9 OpenAI Chat Completions \u7684\u63A5\u53E3\u5730\u5740", apiUrlInp),
-    mkSettingRow("\u6A21\u578B\u540D\u79F0", "\u4F8B\u5982 gpt-4o\u3001deepseek-chat \u6216\u81EA\u5B9A\u4E49\u6A21\u578B\u540D", modelInp)
+    mkSettingRow("API Key", t.keyHint, apiKeyInp),
+    mkSettingRow("API URL", t.urlHint, apiUrlInp),
+    mkSettingRow(t.model, t.modelHint, modelInp)
   );
   apiPanel.append(
     apiTable,
@@ -2498,43 +2661,47 @@ function buildSettingsPanel(container, state) {
   );
   panels.api = apiPanel;
   const rolesPanel = h("div", "ai-settings-content");
+  const roleForms = /* @__PURE__ */ new Map();
   const renderRoles = () => {
+    roleForms.clear();
     rolesPanel.innerHTML = "";
     state.roles.forEach((role) => {
+      const labels = roleLabels(role, lang);
+      const edits = draft?.roles.get(role.id);
       const card = h("div", "ai-role-card");
       const hdr = h("div", "ai-role-card-header");
-      hdr.append(h("span", "ai-role-name", role.name));
-      if (role.isDefault) hdr.append(h("span", "ai-badge", "\u9ED8\u8BA4"));
-      if (role.description) card.append(hdr, h("p", "ai-role-desc", role.description));
+      hdr.append(h("span", "ai-role-name", labels.name));
+      if (role.isDefault) hdr.append(h("span", "ai-badge", t.defaultRole));
+      if (labels.description) card.append(hdr, h("p", "ai-role-desc", labels.description));
       else card.append(hdr);
       const editForm = h("div", "ai-settings-table");
       editForm.style.display = "none";
       const nameInp = document.createElement("input");
       nameInp.type = "text";
       nameInp.className = "ai-input";
-      nameInp.value = role.name;
+      nameInp.value = edits?.name ?? labels.name;
       const descInp = document.createElement("input");
       descInp.type = "text";
       descInp.className = "ai-input";
-      descInp.value = role.description || "";
-      descInp.placeholder = "\u89D2\u8272\u63CF\u8FF0\uFF08\u53EF\u9009\uFF09";
+      descInp.value = edits?.description ?? labels.description ?? "";
+      descInp.placeholder = t.optionalDescription;
       const promptTa = document.createElement("textarea");
       promptTa.className = "ai-input";
-      promptTa.value = role.systemPrompt;
-      promptTa.placeholder = "System prompt...";
+      promptTa.value = edits?.prompt ?? role.systemPrompt;
+      promptTa.placeholder = t.prompt + "\u2026";
       promptTa.rows = 4;
       promptTa.style.cssText = "min-height:80px;resize:vertical;font-family:inherit;";
       const fBtnRow = h("div", "ai-settings-actions");
       fBtnRow.style.display = "none";
-      const saveRoleBtn = h("button", "ai-btn primary", "\u4FDD\u5B58");
+      const saveRoleBtn = h("button", "ai-btn primary", t.save);
       saveRoleBtn.onclick = () => {
-        role.name = nameInp.value.trim() || role.name;
-        role.description = descInp.value.trim();
+        if (nameInp.value !== labels.name) role.name = nameInp.value.trim() || role.name;
+        if (descInp.value !== labels.description) role.description = descInp.value.trim();
         role.systemPrompt = promptTa.value;
         saveData(state);
         renderRoles();
       };
-      const cancelBtn = h("button", "ai-btn", "\u53D6\u6D88");
+      const cancelBtn = h("button", "ai-btn", t.cancel);
       cancelBtn.onclick = () => {
         editForm.style.display = "none";
         fBtnRow.style.display = "none";
@@ -2542,20 +2709,26 @@ function buildSettingsPanel(container, state) {
       };
       fBtnRow.append(saveRoleBtn, cancelBtn);
       editForm.append(
-        mkSettingRow("\u540D\u79F0", "", nameInp),
-        mkSettingRow("\u63CF\u8FF0", "", descInp),
-        mkSettingRow("System Prompt", "\u7528\u4E8E\u63A7\u5236\u8BE5\u89D2\u8272\u56DE\u7B54\u65F6\u7684\u8BED\u6C14\u548C\u4EFB\u52A1\u8FB9\u754C", promptTa, "multi")
+        mkSettingRow(t.roleName, "", nameInp),
+        mkSettingRow(t.description, "", descInp),
+        mkSettingRow(t.prompt, t.promptHint, promptTa, "multi")
       );
       const actRow = h("div", "ai-role-actions");
-      const editBtn = h("button", "ai-role-action-btn", "\u7F16\u8F91");
+      const editBtn = h("button", "ai-role-action-btn", t.edit);
       editBtn.onclick = () => {
         editForm.style.display = "block";
         fBtnRow.style.display = "flex";
         actRow.style.display = "none";
       };
       actRow.append(editBtn);
+      if (edits) editBtn.click();
+      roleForms.set(role.id, () => editForm.style.display !== "none" && {
+        name: nameInp.value === labels.name ? void 0 : nameInp.value,
+        description: descInp.value === labels.description ? void 0 : descInp.value,
+        prompt: promptTa.value
+      });
       if (!role.isDefault) {
-        const delBtn = h("button", "ai-role-action-btn danger", "\u5220\u9664");
+        const delBtn = h("button", "ai-role-action-btn danger", t.remove);
         delBtn.onclick = () => {
           state.roles = state.roles.filter((r) => r.id !== role.id);
           saveData(state);
@@ -2566,25 +2739,26 @@ function buildSettingsPanel(container, state) {
       card.append(actRow, editForm, fBtnRow);
       rolesPanel.append(card);
     });
-    const addBtn = h("button", "ai-add-role-btn", "+ \u6DFB\u52A0\u81EA\u5B9A\u4E49\u89D2\u8272");
+    const addBtn = h("button", "ai-add-role-btn", t.addRole);
     addBtn.onclick = () => {
-      state.roles.push({ id: `role-${Date.now()}`, name: "\u65B0\u89D2\u8272", systemPrompt: "", description: "" });
+      state.roles.push({ id: `role-${Date.now()}`, name: t.newRole, systemPrompt: "", description: "" });
       saveData(state);
       renderRoles();
     };
     rolesPanel.append(addBtn);
   };
   renderRoles();
+  draft?.roles.clear();
   panels.roles = rolesPanel;
   const histPanel = h("div", "ai-settings-content");
   const renderHistory = () => {
     histPanel.innerHTML = "";
     const convs = Object.values(state.conversations).sort((a, b2) => new Date(b2.lastUpdated) - new Date(a.lastUpdated)).slice(0, 50);
     const infoCard = h("div", "ai-info-card");
-    infoCard.innerHTML = `\u5171 <strong>${convs.length}</strong> \u6BB5\u5BF9\u8BDD\u5386\u53F2\uFF08\u6700\u591A\u4FDD\u7559 100 \u6BB5\uFF09`;
+    infoCard.innerHTML = t.conversations(convs.length);
     histPanel.append(infoCard);
     if (convs.length === 0) {
-      histPanel.append(h("p", "ai-empty-state", "\u6682\u65E0\u5BF9\u8BDD\u5386\u53F2"));
+      histPanel.append(h("p", "ai-empty-state", t.empty));
     } else {
       const list = h("div", "ai-settings-table");
       convs.forEach((conv) => {
@@ -2592,8 +2766,8 @@ function buildSettingsPanel(container, state) {
         const info = h("div", "ai-hist-info");
         info.append(h("div", "ai-hist-name", conv.fileName));
         const msgCount = conv.messages.filter((m2) => m2.role !== "system").length;
-        info.append(h("div", "ai-hist-meta", `${msgCount} \u6761\u6D88\u606F \xB7 ${fmtDate(conv.lastUpdated)}`));
-        const del = h("button", "ai-role-action-btn danger", "\u5220\u9664");
+        info.append(h("div", "ai-hist-meta", `${t.messages(msgCount)} \xB7 ${fmtDate(conv.lastUpdated, lang)}`));
+        const del = h("button", "ai-role-action-btn danger", t.remove);
         del.onclick = () => {
           delete state.conversations[genDocKey(conv.filePath)];
           saveData(state);
@@ -2605,15 +2779,15 @@ function buildSettingsPanel(container, state) {
       histPanel.append(list);
     }
     const row = h("div", "ai-settings-actions");
-    const clearAll = h("button", "ai-btn", "\u6E05\u7A7A\u5168\u90E8");
+    const clearAll = h("button", "ai-btn", t.clearAll);
     clearAll.onclick = () => {
-      if (confirm("\u786E\u5B9A\u8981\u6E05\u7A7A\u6240\u6709\u5BF9\u8BDD\u5386\u53F2\u5417\uFF1F")) {
+      if (confirm(t.confirmClear)) {
         state.conversations = {};
         saveData(state);
         renderHistory();
       }
     };
-    const exportBtn = h("button", "ai-btn", "\u5BFC\u51FA\u5907\u4EFD");
+    const exportBtn = h("button", "ai-btn", t.export);
     exportBtn.onclick = () => {
       const blob = new Blob([JSON.stringify(state.conversations, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -2628,10 +2802,25 @@ function buildSettingsPanel(container, state) {
   };
   renderHistory();
   panels.history = histPanel;
-  tabNames.forEach((t) => {
-    panels[t].style.display = t === activeTab ? "" : "none";
-    container.append(panels[t]);
+  tabNames.forEach((t2) => {
+    panels[t2].style.display = t2 === activeTab ? "" : "none";
+    container.append(panels[t2]);
   });
+  return () => {
+    const roles = /* @__PURE__ */ new Map();
+    for (const [id, readEdits] of roleForms) {
+      const edits = readEdits();
+      if (edits) roles.set(id, edits);
+    }
+    state._settingsDraft = {
+      lang,
+      activeTab,
+      roles,
+      apiKey: apiKeyInp.value,
+      apiUrl: apiUrlInp.value,
+      model: modelInp.value
+    };
+  };
 }
 function injectStyles() {
   const el = document.createElement("style");
@@ -2648,13 +2837,15 @@ var plugin = {
     this.state._styleEl = injectStyles();
     this.state.sidebarHandle = api.registerSidebarPanel({
       id: "ai-assistant",
-      title: "AI \u52A9\u624B",
+      title: strings.zh.title,
+      titleLocales: { zh: strings.zh.title, en: strings.en.title },
       icon: "\u{1F916}",
       render: (container) => buildChatPanel(container, this.state)
     });
     this.state.settingsHandle = api.registerSettingsPanel({
       id: "ai-assistant-settings",
-      title: "AI \u52A9\u624B\u8BBE\u7F6E",
+      title: strings.zh.settings,
+      titleLocales: { zh: strings.zh.settings, en: strings.en.settings },
       render: (container) => buildSettingsPanel(container, this.state)
     });
     this.state._externalPromptHandler = (event) => {

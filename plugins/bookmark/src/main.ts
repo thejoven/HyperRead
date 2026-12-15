@@ -1,8 +1,9 @@
 // Bookmark Manager for HyperRead
 interface PluginAPI {
   on(event: string, handler: (data?: any) => void): void
-  registerSidebarPanel(panel: { id: string; title: string; icon?: string; render: (container: HTMLElement) => (() => void) | void }): { remove(): void }
-  registerDocumentAction(action: { id: string; title: string; icon: string; fileTypes: string[]; onClick: (ctx: any) => void }): { remove(): void }
+  off(event: string, handler: (data?: any) => void): void
+  registerSidebarPanel(panel: { id: string; title: string; titleLocales?: Record<string, string>; icon?: string; render: (container: HTMLElement) => (() => void) | void }): { remove(): void }
+  registerDocumentAction(action: { id: string; title: string; titleLocales?: Record<string, string>; icon: string; fileTypes: string[]; onClick: (ctx: any) => void }): { remove(): void }
   getActiveDocument(): { content: string; fileName: string; filePath: string; fileType?: string } | null
   readFile(path: string): Promise<any>
   loadData(): Promise<Record<string, unknown>>
@@ -37,12 +38,13 @@ export default {
     function toggleBookmark() {
       const doc = api.getActiveDocument()
       if (!doc) return
+      const zh = document.documentElement.lang.startsWith('zh')
       if (isBookmarked(doc.filePath)) {
         bookmarks = bookmarks.filter(b => b.filePath !== doc.filePath)
-        showToast('已取消书签')
+        showToast(zh ? '已取消书签' : 'Bookmark removed')
       } else {
         bookmarks.unshift({ fileName: doc.fileName, filePath: doc.filePath, addedAt: Date.now() })
-        showToast('已添加书签 ⭐')
+        showToast(zh ? '已添加书签 ⭐' : 'Bookmark added ⭐')
       }
       save()
     }
@@ -51,6 +53,7 @@ export default {
     api.registerDocumentAction({
       id: 'toggle-bookmark',
       title: '收藏书签',
+      titleLocales: { en: 'Toggle Bookmark' },
       icon: '⭐',
       fileTypes: ['markdown', 'pdf', 'epub', 'html', 'text'],
       onClick: () => toggleBookmark()
@@ -59,21 +62,23 @@ export default {
     api.registerSidebarPanel({
       id: 'bookmarks',
       title: '书签',
+      titleLocales: { en: 'Bookmarks' },
       icon: '⭐',
       render(container) {
+        const zh = container.lang.startsWith('zh')
         container.style.overflow = 'auto'
         container.style.padding = '0'
 
         function renderList() {
           container.innerHTML = ''
           if (bookmarks.length === 0) {
-            container.innerHTML = '<div class="bm-empty">⭐ 暂无书签<br><small>在文档操作中点击 ⭐ 收藏</small></div>'
+            container.innerHTML = `<div class="bm-empty">⭐ ${zh ? '暂无书签' : 'No bookmarks'}<br><small>${zh ? '在文档操作中点击 ⭐ 收藏' : 'Click ⭐ in a document to bookmark it.'}</small></div>`
             return
           }
 
           const header = document.createElement('div')
           header.className = 'bm-header'
-          header.textContent = '⭐ 书签 (' + bookmarks.length + ')'
+          header.textContent = `⭐ ${zh ? '书签' : 'Bookmarks'} (${bookmarks.length})`
           container.appendChild(header)
 
           const list = document.createElement('ul')
@@ -88,7 +93,7 @@ export default {
                 <div class="bm-item-name">${bm.fileName}</div>
                 <div class="bm-item-path">${bm.filePath}</div>
               </div>
-              <span class="bm-item-remove" title="移除书签">✕</span>
+              <span class="bm-item-remove" title="${zh ? '移除书签' : 'Remove bookmark'}">✕</span>
             `
             li.querySelector('.bm-item-info')!.addEventListener('click', async () => {
               try { await api.readFile(bm.filePath) } catch (e) { api.log('Failed to open', e) }
@@ -110,7 +115,10 @@ export default {
         api.on('document:open', renderList)
         api.on('document:close', renderList)
 
-        return () => {}
+        return () => {
+          api.off('document:open', renderList)
+          api.off('document:close', renderList)
+        }
       }
     })
 

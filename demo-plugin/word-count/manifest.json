@@ -5,5 +5,11 @@
   "apiVersion": 1,
   "author": "HyperRead Demo",
   "description": "在状态栏显示当前文档的字数、字符数和行数",
+  "locales": {
+    "en": {
+      "name": "Word Count",
+      "description": "Show word, character and line counts for the current document in the status bar."
+    }
+  },
   "main": "main.js"
 }

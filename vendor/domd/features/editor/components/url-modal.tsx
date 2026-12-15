@@ -1,4 +1,5 @@
 "use client";
+import { useEditorCopy } from "../lib/locale";
 import { useEffect, useRef, useState } from "react";
 
 // Mount-only: parent should render this conditionally so each open is a
@@ -10,6 +11,7 @@ export function UrlModal({
     onClose: () => void;
     onSubmit: (input: string) => void;
 }) {
+    const copy = useEditorCopy();
     const [value, setValue] = useState("");
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -45,14 +47,14 @@ export function UrlModal({
                 }}
                 className="bg-base-100 rounded-xl shadow-xl p-6 w-96"
             >
-                <h3 className="text-sm font-semibold mb-3">Open from URL</h3>
+                <h3 className="text-sm font-semibold mb-3">{copy.openUrl}</h3>
                 <input
                     ref={inputRef}
                     type="text"
-                    aria-label="URL or GitHub repository"
+                    aria-label={copy.urlLabel}
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
-                    placeholder="URL or gh:owner/repo"
+                    placeholder={copy.urlHint}
                     className="input input-bordered input-sm w-full mb-4"
                 />
                 <div className="flex justify-end gap-2">
@@ -61,14 +63,14 @@ export function UrlModal({
                         onClick={onClose}
                         className="btn btn-sm btn-ghost"
                     >
-                        Cancel
+                        {copy.cancel}
                     </button>
                     <button
                         type="submit"
                         disabled={!value.trim()}
                         className="btn btn-sm btn-primary"
                     >
-                        Open
+                        {copy.open}
                     </button>
                 </div>
             </form>

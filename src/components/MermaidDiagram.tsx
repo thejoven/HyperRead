@@ -4,6 +4,8 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { renderMermaidSVG, type RenderOptions } from 'beautiful-mermaid'
 import { Maximize2, X, ZoomIn, ZoomOut, RotateCcw, Hand, Home } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useTranslation } from '@/lib/i18n'
+import { prepareMermaidLayout } from '@/lib/mermaid-layout'
 
 interface MermaidDiagramProps {
   chart: string
@@ -35,20 +37,20 @@ const normalizeError = (error: unknown) => (
   error instanceof Error ? error : new Error(String(error))
 )
 
-const prepareSvg = (svg: string) => {
+const prepareSvg = (svg: string, label: string) => {
   const localFontSvg = svg.replace(googleFontImportPattern, '')
 
   if (localFontSvg.includes('role="img"')) {
     return localFontSvg
   }
 
-  return localFontSvg.replace('<svg ', '<svg role="img" aria-label="Mermaid diagram" ')
+  return localFontSvg.replace('<svg ', `<svg role="img" aria-label="${label}" `)
 }
 
 const renderBeautifulMermaid = (chart: string): RenderedMermaid => {
   try {
     return {
-      svg: prepareSvg(renderMermaidSVG(chart, beautifulMermaidOptions)),
+      svg: renderMermaidSVG(chart, beautifulMermaidOptions),
       error: null,
     }
   } catch (error) {
@@ -76,16 +78,6 @@ const applyTransform = (
   element.style.opacity = '1'
 }
 
-function MermaidError({ chart, error }: { chart: string; error: Error }) {
-  return (
-    <div className="p-4 border border-red-200 bg-red-50 rounded-lg dark:border-red-900/60 dark:bg-red-950/30">
-      <p className="text-red-600 text-sm font-medium dark:text-red-300">Mermaid 图表渲染失败</p>
-      <p className="text-xs text-red-500 mt-2 whitespace-pre-wrap dark:text-red-300/80">{error.message}</p>
-      <pre className="text-xs text-red-500 mt-2 whitespace-pre-wrap dark:text-red-300/80">{chart}</pre>
-    </div>
-  )
-}
-
 function MermaidOutput({
   chart,
   error,
@@ -101,6 +93,7 @@ function MermaidOutput({
   isLoading: boolean
   svg: string | null
 }) {
+  const { mermaid } = useTranslation().translations
   if (svg) {
     const rendererClassName = isLegacyFallback ? 'legacy-mermaid-container' : 'beautiful-mermaid-container'
     const fullscreenClassName = fullscreen ? 'mermaid-svg-container--fullscreen' : ''
@@ -116,15 +109,32 @@ function MermaidOutput({
   if (isLoading) {
     return (
       <div className="p-4 text-sm text-muted-foreground">
-        正在渲染 Mermaid 图表...
+        {mermaid.rendering}
       </div>
     )
   }
 
-  return <MermaidError chart={chart} error={error ?? new Error('Unknown Mermaid rendering error')} />
+  return (
+    <div className="p-4 border border-red-200 bg-red-50 rounded-lg dark:border-red-900/60 dark:bg-red-950/30">
+      <p className="text-red-600 text-sm font-medium dark:text-red-300">{mermaid.failed}</p>
+      <p className="text-xs text-red-500 mt-2 whitespace-pre-wrap dark:text-red-300/80">{error?.message || mermaid.unknownError}</p>
+      <pre className="text-xs text-red-500 mt-2 whitespace-pre-wrap dark:text-red-300/80">{chart}</pre>
+    </div>
+  )
 }
 
-export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
+export async function loadMermaidDiagram(props: MermaidDiagramProps) {
+  try {
+    await prepareMermaidLayout(props.chart)
+    return <MermaidDiagram {...props} />
+  } catch (error) {
+    // The standard Mermaid renderer does not depend on ELK.
+    return <MermaidDiagram {...props} layoutError={normalizeError(error)} />
+  }
+}
+
+function MermaidDiagram({ chart, id, layoutError }: MermaidDiagramProps & { layoutError?: Error }) {
+  const { mermaid: controls } = useTranslation().translations
   const fullscreenRef = useRef<HTMLDivElement>(null)
   const fullscreenContainerRef = useRef<HTMLDivElement>(null)
   const fallbackIdRef = useRef(id || `mermaid-${Math.random().toString(36).slice(2, 9)}`)
@@ -143,7 +153,9 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
   const [fallbackSvg, setFallbackSvg] = useState<string | null>(null)
   const [fallbackError, setFallbackError] = useState<Error | null>(null)
 
-  const beautifulResult = useMemo(() => renderBeautifulMermaid(chart), [chart])
+  const beautifulResult = useMemo(() => (
+    layoutError ? { svg: null, error: layoutError } : renderBeautifulMermaid(chart)
+  ), [chart, layoutError])
 
   useEffect(() => {
     const checkDarkMode = () => {
@@ -202,7 +214,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
         const { svg } = await mermaid.render(renderId, chart)
 
         if (!cancelled) {
-          setFallbackSvg(prepareSvg(svg))
+          setFallbackSvg(svg)
         }
       } catch (error) {
         if (!cancelled) {
@@ -347,7 +359,8 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
     return () => document.removeEventListener('keydown', handleEscape)
   }, [closeFullscreen, isFullscreen])
 
-  const activeSvg = beautifulResult.svg ?? fallbackSvg
+  const svg = beautifulResult.svg ?? fallbackSvg
+  const activeSvg = useMemo(() => svg && prepareSvg(svg, controls.label), [svg, controls.label])
   const isLegacyFallback = !beautifulResult.svg && Boolean(fallbackSvg)
   const activeError = fallbackError ?? (beautifulResult.svg ? null : beautifulResult.error)
   const isFallbackLoading = !beautifulResult.svg && !fallbackSvg && !fallbackError
@@ -367,7 +380,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
           size="sm"
           className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity size-8 p-0 bg-background/80 hover:bg-background border border-border shadow-sm"
           onClick={toggleFullscreen}
-          title="全屏查看图表"
+          title={controls.fullscreen}
         >
           <Maximize2 className="size-4" />
         </Button>
@@ -389,7 +402,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
                 size="sm"
                 className="size-8 p-0"
                 onClick={closeFullscreen}
-                title="关闭全屏"
+                title={controls.closeFullscreen}
               >
                 <X className="size-4" />
               </Button>
@@ -423,7 +436,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
                 size="sm"
                 className="size-8 p-0"
                 onClick={toggleDragMode}
-                title={isDragEnabled ? '关闭拖拽模式' : '开启拖拽模式'}
+                title={isDragEnabled ? controls.disableDrag : controls.enableDrag}
               >
                 <Hand className={`size-4 ${isDragEnabled ? 'text-primary-foreground' : ''}`} />
               </Button>
@@ -433,7 +446,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
                 size="sm"
                 className="size-8 p-0"
                 onClick={resetPosition}
-                title="回到原点"
+                title={controls.resetPosition}
               >
                 <Home className="size-4" />
               </Button>
@@ -445,7 +458,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
                 size="sm"
                 className="size-8 p-0"
                 onClick={zoomIn}
-                title="放大"
+                title={controls.zoomIn}
               >
                 <ZoomIn className="size-4" />
               </Button>
@@ -454,7 +467,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
                 size="sm"
                 className="size-8 p-0"
                 onClick={zoomOut}
-                title="缩小"
+                title={controls.zoomOut}
               >
                 <ZoomOut className="size-4" />
               </Button>
@@ -463,7 +476,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
                 size="sm"
                 className="size-8 p-0"
                 onClick={resetZoom}
-                title="重置缩放和位置"
+                title={controls.resetZoom}
               >
                 <RotateCcw className="size-4" />
               </Button>
@@ -473,7 +486,7 @@ export default function MermaidDiagram({ chart, id }: MermaidDiagramProps) {
               </div>
               {isDragEnabled && (
                 <div className="text-xs text-center text-primary px-1">
-                  拖拽
+                  {controls.drag}
                 </div>
               )}
             </div>

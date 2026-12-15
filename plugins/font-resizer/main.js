@@ -1,4 +1,10 @@
 // src/main.ts
+var labels = {
+  current: { zh: "\u5F53\u524D\u5B57\u53F7", en: "Current Font Size" },
+  decrease: { zh: "\u7F29\u5C0F\u5B57\u53F7", en: "Decrease Font Size" },
+  increase: { zh: "\u653E\u5927\u5B57\u53F7", en: "Increase Font Size" },
+  reset: { zh: "\u91CD\u7F6E\u5B57\u53F7", en: "Reset Font Size" }
+};
 var currentSize = 16;
 function applyFontSize(size) {
   const selectors = '[class*="viewer"], [class*="content"], [class*="document"], article, .markdown-body, [class*="markdown"], [class*="epub"], [class*="reader"]';
@@ -10,6 +16,7 @@ function applyFontSize(size) {
 }
 var main_default = {
   async onload(api) {
+    const language = document.documentElement.lang.startsWith("zh") ? "zh" : "en";
     const defaultSize = api.getSetting("defaultSize") || 16;
     const step = api.getSetting("step") || 2;
     const minSize = api.getSetting("minSize") || 10;
@@ -18,7 +25,8 @@ var main_default = {
     const statusItem = api.addStatusBarItem({
       id: "font-size",
       text: "\u{1F524} " + currentSize + "px",
-      tooltip: "\u5F53\u524D\u5B57\u53F7"
+      tooltip: labels.current[language],
+      tooltipLocales: labels.current
     });
     function setSize(s) {
       currentSize = Math.max(minSize, Math.min(maxSize, s));
@@ -28,36 +36,42 @@ var main_default = {
     api.addToolbarButton({
       id: "font-decrease",
       icon: "A\u2212",
-      tooltip: "\u7F29\u5C0F\u5B57\u53F7",
+      tooltip: labels.decrease[language],
+      tooltipLocales: labels.decrease,
       onClick: () => setSize(currentSize - step)
     });
     api.addToolbarButton({
       id: "font-increase",
       icon: "A+",
-      tooltip: "\u653E\u5927\u5B57\u53F7",
+      tooltip: labels.increase[language],
+      tooltipLocales: labels.increase,
       onClick: () => setSize(currentSize + step)
     });
     api.addToolbarButton({
       id: "font-reset",
       icon: "\u21BA",
-      tooltip: "\u91CD\u7F6E\u5B57\u53F7",
+      tooltip: labels.reset[language],
+      tooltipLocales: labels.reset,
       onClick: () => setSize(defaultSize)
     });
     api.addCommand({
       id: "font-increase",
-      name: "\u653E\u5927\u5B57\u53F7",
+      name: labels.increase[language],
+      nameLocales: labels.increase,
       shortcut: "CmdOrCtrl+=",
       callback: () => setSize(currentSize + step)
     });
     api.addCommand({
       id: "font-decrease",
-      name: "\u7F29\u5C0F\u5B57\u53F7",
+      name: labels.decrease[language],
+      nameLocales: labels.decrease,
       shortcut: "CmdOrCtrl+-",
       callback: () => setSize(currentSize - step)
     });
     api.addCommand({
       id: "font-reset",
-      name: "\u91CD\u7F6E\u5B57\u53F7",
+      name: labels.reset[language],
+      nameLocales: labels.reset,
       shortcut: "CmdOrCtrl+0",
       callback: () => setSize(defaultSize)
     });

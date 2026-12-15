@@ -10,10 +10,8 @@ import type { FileInfo } from '@/types/directory'
 
 interface FileListProps {
   files: FileInfo[]
-  rootPath?: string
   currentFile?: string
   onFileSelect: (file: FileInfo) => void
-  isCollapsed?: boolean
   onRefresh?: () => void
   isRefreshing?: boolean
   width?: number
@@ -29,9 +27,6 @@ interface TreeNode {
   file?: FileInfo
 }
 
-// 搜索缓存
-let searchCache: { term: string; tree: TreeNode[]; showDocumentTitle: boolean; result: TreeNode[] } | null = null
-
 function isMarkdownFile(file: FileInfo): boolean {
   return file.fileType === 'markdown' || /\.(md|markdown)$/i.test(file.fileName)
 }
@@ -44,20 +39,9 @@ function getFileDisplayName(file: FileInfo, showDocumentTitle: boolean): string 
   return file.name
 }
 
-function filterTree(tree: TreeNode[], searchTerm: string, showDocumentTitle: boolean): TreeNode[] {
-  const trimmedTerm = searchTerm.trim()
-  if (!trimmedTerm) return tree
-
-  // 检查缓存
-  if (searchCache &&
-      searchCache.term === trimmedTerm &&
-      searchCache.tree === tree &&
-      searchCache.showDocumentTitle === showDocumentTitle) {
-    return searchCache.result
-  }
-
+function filterTree(tree: TreeNode[], lowerSearchTerm: string, showDocumentTitle: boolean): TreeNode[] {
+  if (!lowerSearchTerm) return tree
   const filtered: TreeNode[] = []
-  const lowerSearchTerm = trimmedTerm.toLowerCase()
 
   for (const node of tree) {
     if (node.type === 'file') {
@@ -66,7 +50,7 @@ function filterTree(tree: TreeNode[], searchTerm: string, showDocumentTitle: boo
         filtered.push(node)
       }
     } else if (node.type === 'directory' && node.children) {
-      const filteredChildren = filterTree(node.children, trimmedTerm, showDocumentTitle)
+      const filteredChildren = filterTree(node.children, lowerSearchTerm, showDocumentTitle)
       if (filteredChildren.length > 0) {
         filtered.push({
           ...node,
@@ -75,9 +59,6 @@ function filterTree(tree: TreeNode[], searchTerm: string, showDocumentTitle: boo
       }
     }
   }
-
-  // 更新缓存
-  searchCache = { term: trimmedTerm, tree, showDocumentTitle, result: filtered }
 
   return filtered
 }
@@ -126,7 +107,7 @@ function buildTree(files: FileInfo[]): TreeNode[] {
     // 添加文件
     const fileName = pathParts[pathParts.length - 1]
     const filePath = file.relativePath
-    const parentPath = file.directory === '.' ? '.' : file.directory
+    const parentPath = file.directory
 
     const fileNode: TreeNode = {
       name: fileName,
@@ -288,7 +269,7 @@ export default function FileList({
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('')
   const tree = useMemo(() => buildTree(files), [files])
   const filteredTree = useMemo(
-    () => filterTree(tree, debouncedSearchTerm, showDocumentTitle),
+    () => filterTree(tree, debouncedSearchTerm.trim().toLowerCase(), showDocumentTitle),
     [tree, debouncedSearchTerm, showDocumentTitle]
   )
 
@@ -312,55 +293,6 @@ export default function FileList({
     direction: 'right'
   })
 
-
-
-  if (files.length === 0) {
-    return (
-      <div className="relative h-full macos-sidebar border-r border-border flex">
-        <div ref={elementRef} className="flex-1 flex flex-col" style={{ width: `${width}px` }}>
-          {/* 搜索栏区域 - 融入目录栏设计 */}
-          <div className="p-3 border-b border-border/50 bg-background/40 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-1/2 transform -translate-y-1/2 size-3.5 text-muted-foreground/60" />
-                <Input
-                  placeholder={t('ui.placeholders.searchFiles')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8 h-7 text-xs bg-background/60 border-border/40 focus:border-primary/40 focus:bg-background/80 rounded-md transition-all shadow-sm"
-                />
-              </div>
-              {onRefresh && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onRefresh}
-                  disabled={isRefreshing}
-                  className="size-7 p-0 macos-button flex-shrink-0 rounded-md"
-                  title={t('ui.buttons.refreshFiles')}
-                >
-                  <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                </Button>
-              )}
-            </div>
-          </div>
-          <div className="p-3">
-            <p className="text-xs text-muted-foreground text-center py-6 macos-text">
-              {t('ui.messages.noMarkdownFiles')}
-            </p>
-          </div>
-        </div>
-        {/* Resize handle */}
-        {onWidthChange && (
-          <div
-            className="resize-handle"
-            onMouseDown={handleMouseDown}
-          />
-        )}
-      </div>
-    )
-  }
-
   return (
     <div className="relative h-full macos-sidebar border-r border-border flex">
       <div ref={elementRef} className="flex-1 flex flex-col" style={{ width: `${width}px` }}>
@@ -371,6 +303,7 @@ export default function FileList({
               <Search className="absolute left-2.5 top-1/2 transform -translate-y-1/2 size-3.5 text-muted-foreground/60" />
               <Input
                 placeholder={t('ui.placeholders.searchFiles')}
+                aria-label={t('ui.placeholders.searchFiles')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-8 h-7 text-xs bg-background/60 border-border/40 focus:border-primary/40 focus:bg-background/80 rounded-md transition-all shadow-sm"
@@ -390,41 +323,38 @@ export default function FileList({
             )}
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto sidebar-scroll">
-          <div className="p-2 space-y-1">
-            {filteredTree.length > 0 ? (
-              filteredTree.map((node) => (
-                <TreeNodeComponent
-                  key={node.path}
-                  node={node}
-                  currentFile={currentFile}
-                  onFileSelect={onFileSelect}
-                  showDocumentTitle={showDocumentTitle}
-                />
-              ))
-            ) : searchTerm ? (
-              <div className="text-xs text-muted-foreground text-center py-6 macos-text">
-                {t('ui.messages.noMatchingFiles')}
-              </div>
-            ) : (
-              tree.map((node) => (
-                <TreeNodeComponent
-                  key={node.path}
-                  node={node}
-                  currentFile={currentFile}
-                  onFileSelect={onFileSelect}
-                  showDocumentTitle={showDocumentTitle}
-                />
-              ))
-            )}
+        {files.length === 0 ? (
+          <div className="p-3">
+            <p className="text-xs text-muted-foreground text-center py-6 macos-text">
+              {t('ui.messages.noMarkdownFiles')}
+            </p>
           </div>
-        </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto sidebar-scroll">
+            <div className="p-2 space-y-1">
+              {filteredTree.length === 0 && searchTerm ? (
+                <div className="text-xs text-muted-foreground text-center py-6 macos-text">
+                  {t('ui.messages.noMatchingFiles')}
+                </div>
+              ) : (filteredTree.length ? filteredTree : tree).map(node => (
+                <TreeNodeComponent
+                  key={node.path}
+                  node={node}
+                  currentFile={currentFile}
+                  onFileSelect={onFileSelect}
+                  showDocumentTitle={showDocumentTitle}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       {/* Resize handle */}
       {onWidthChange && (
         <div
           className="resize-handle"
           onMouseDown={handleMouseDown}
+          title={t('ui.buttons.resizeSidebar')}
         />
       )}
     </div>

@@ -481,6 +481,7 @@ type PluginEvent =
   | 'tab:activate'
   | 'tab:close'
   | 'theme:change'
+  | 'language:change'
   | 'app:ready'
 ```
 
@@ -549,6 +550,16 @@ api.on('theme:change', (themeName) => {
 })
 ```
 
+#### `language:change`
+
+界面语言切换后触发，回调接收 `'zh'` 或 `'en'`。初始化时可从 `document.documentElement.lang` 读取当前语言。
+
+```javascript
+api.on('language:change', language => {
+  status.update(language === 'zh' ? '已就绪' : 'Ready')
+})
+```
+
 #### `app:ready`
 
 应用初始化完成时触发。
@@ -577,6 +588,7 @@ interface PluginManifest {
   main: string                  // 入口文件（必需）
   author?: string               // 作者
   description?: string          // 描述
+  locales?: Record<string, { name?: string; description?: string }>
   styles?: string               // CSS 文件路径
   minAppVersion?: string        // 最低应用版本
   permissions?: string[]        // 权限列表

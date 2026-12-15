@@ -1,5 +1,14 @@
 import type { PluginManifest, HyperReadPlugin } from './types'
 
+export class PluginLoadError extends Error {
+  readonly code: 'entry' | 'invalid'
+
+  constructor(code: PluginLoadError['code'], message: string, cause?: unknown) {
+    super(message, { cause })
+    this.code = code
+  }
+}
+
 export async function discoverPlugins(): Promise<PluginManifest[]> {
   try {
     const result = await window.electronAPI?.pluginAPI?.listInstalled()
@@ -11,8 +20,13 @@ export async function discoverPlugins(): Promise<PluginManifest[]> {
 }
 
 export async function loadPlugin(manifest: PluginManifest): Promise<HyperReadPlugin> {
-  const mainContent = await window.electronAPI?.pluginAPI?.readFile(manifest.id, manifest.main)
-  if (!mainContent) throw new Error(`Could not read plugin main file for ${manifest.id}`)
+  let mainContent
+  try {
+    mainContent = await window.electronAPI?.pluginAPI?.readFile(manifest.id, manifest.main)
+    if (!mainContent) throw new Error('Missing plugin entry')
+  } catch (error) {
+    throw new PluginLoadError('entry', `Could not read plugin main file for ${manifest.id}`, error)
+  }
 
   const blob = new Blob([mainContent.content], { type: 'application/javascript' })
   const blobUrl = URL.createObjectURL(blob)
@@ -22,7 +36,7 @@ export async function loadPlugin(manifest: PluginManifest): Promise<HyperReadPlu
     const pluginExport = module.default ?? module
 
     if (typeof pluginExport?.onload !== 'function') {
-      throw new Error(`Plugin ${manifest.id} does not export a valid HyperReadPlugin (missing onload)`)
+      throw new PluginLoadError('invalid', `Plugin ${manifest.id} is missing onload`)
     }
 
     return pluginExport as HyperReadPlugin

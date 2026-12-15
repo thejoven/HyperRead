@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 import type { TabInfo } from '@/hooks/use-tabs'
+import { useTranslation } from '@/lib/i18n'
 
 interface DocumentTabsProps {
   tabs: TabInfo[]
@@ -25,6 +26,8 @@ export default function DocumentTabs({
   onCloseAll,
   onCloseOthers
 }: DocumentTabsProps) {
+  const { translations } = useTranslation()
+  const labels = translations.ui.tabs
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [showRightFade, setShowRightFade] = useState(false)
   const [showLeftFade, setShowLeftFade] = useState(false)
@@ -114,7 +117,7 @@ export default function DocumentTabs({
         className="flex items-center gap-1 overflow-x-auto scrollbar-thin h-7"
         style={{ overscrollBehaviorX: 'contain', overscrollBehaviorY: 'none' }}
         onWheel={onWheel}
-        aria-label="文档标签"
+        aria-label={labels.label}
       >
         {tabs.map((tab) => (
           <div
@@ -137,7 +140,7 @@ export default function DocumentTabs({
                 e.stopPropagation()
                 onClose(tab.filePath)
               }}
-              aria-label="关闭标签"
+              aria-label={labels.close}
             >
               <X className="size-3.5" />
             </button>
@@ -159,7 +162,7 @@ export default function DocumentTabs({
             onClick={() => handleMenuAction(() => onClose(contextMenu.filePath))}
             role="menuitem"
           >
-            关闭标签
+            {labels.close}
           </button>
           <button
             type="button"
@@ -168,7 +171,7 @@ export default function DocumentTabs({
             disabled={tabs.length <= 1}
             role="menuitem"
           >
-            关闭其他
+            {labels.closeOthers}
           </button>
           <div className="my-1 h-px bg-border" />
           <button
@@ -177,7 +180,7 @@ export default function DocumentTabs({
             onClick={() => handleMenuAction(onCloseAll)}
             role="menuitem"
           >
-            关闭全部
+            {labels.closeAll}
           </button>
         </div>
       )}

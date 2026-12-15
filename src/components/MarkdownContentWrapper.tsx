@@ -2,7 +2,8 @@
 
 import { memo, useMemo, useRef } from 'react'
 import { PencilLine } from 'lucide-react'
-import DocumentViewer from './DocumentViewer'
+import MarkdownContent from './MarkdownContent'
+import type { SearchOptions } from '@/lib/search/search-engine'
 import TocMinimap from './TocMinimap'
 import { extractHeadings } from '@/lib/toc-utils'
 import { usePlugins } from '@/contexts/PluginContext'
@@ -10,25 +11,22 @@ import type { FileData } from '@/types/file'
 
 interface MarkdownContentWrapperProps {
   fileData: FileData
-  content: string
-  filePath?: string
   fontSize: number
   onFileNavigation: (targetPath: string, currentPath?: string) => void
   searchQuery?: string
-  searchOptions?: { caseSensitive: boolean; useRegex: boolean; wholeWord: boolean }
+  searchOptions?: SearchOptions
   className?: string
 }
 
 function MarkdownContentWrapper({
   fileData,
-  content,
-  filePath,
   fontSize,
   onFileNavigation,
   searchQuery,
   searchOptions,
   className = ''
 }: MarkdownContentWrapperProps) {
+  const { content, filePath } = fileData
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const { documentActions } = usePlugins()
   const headings = useMemo(() => extractHeadings(content), [content])
@@ -38,7 +36,7 @@ function MarkdownContentWrapper({
     if (fileData.isDragged) return []
     const fileType = (fileData.fileType ?? 'markdown').toLowerCase()
     return documentActions.filter(action =>
-      action.fileTypes.map(type => type.toLowerCase()).includes(fileType)
+      action.fileTypes.some(type => type.toLowerCase() === fileType)
     )
   }, [documentActions, fileData.fileType, fileData.isDragged])
 
@@ -46,7 +44,7 @@ function MarkdownContentWrapper({
     <div className="h-full relative flex min-w-0">
       <div ref={scrollContainerRef} className="flex-1 min-w-0 overflow-y-auto content-scroll">
         <div className={className}>
-          <DocumentViewer
+          <MarkdownContent
             content={content}
             fontSize={fontSize}
             filePath={filePath}

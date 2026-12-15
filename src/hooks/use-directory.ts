@@ -1,76 +1,35 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import type { FileInfo, DirectoryData } from '@/types/directory'
 import type { FileData } from '@/types/file'
 import { useT } from '@/lib/i18n'
 
-interface DraggedFile {
-  file: File
-  fullPath: string
-  name: string
-}
-
-interface UseDirectoryReturn {
-  // State
-  directoryData: DirectoryData | null
-  actualRootPath: string | null
-  isDirectoryMode: boolean
-  isEnhancedDragMode: boolean
-  draggedDirectoryEntries: FileSystemDirectoryEntry[]
-  draggedDirectoryNames: string[]
-  lastDraggedFiles: DraggedFile[]
-  showRefreshHint: boolean
-  isRefreshing: boolean
-
-  // Setters
-  setDirectoryData: (data: DirectoryData | null) => void
-  setActualRootPath: (path: string | null) => void
-  setIsDirectoryMode: (mode: boolean) => void
-  setIsEnhancedDragMode: (mode: boolean) => void
-  setDraggedDirectoryEntries: (entries: FileSystemDirectoryEntry[]) => void
-  setDraggedDirectoryNames: (names: string[]) => void
-  setLastDraggedFiles: (files: DraggedFile[]) => void
-  setShowRefreshHint: (show: boolean) => void
-
-  // Actions
-  handleRefresh: (fileContentCache: Map<string, string>, setCacheBulk: (entries: Record<string, string>) => void) => Promise<void>
-  loadFileFromDirectory: (
-    fileInfo: FileInfo,
-    fileContentCache: Map<string, string>,
-    setFileData: (data: FileData) => void,
-    openTabWithData: (data: FileData) => void,
-    setLoading: (loading: boolean) => void
-  ) => Promise<void>
-  clearDirectoryState: () => void
-}
-
-export function useDirectory(): UseDirectoryReturn {
+export function useDirectory() {
   const t = useT()
 
-  const [directoryData, setDirectoryData] = useState<DirectoryData | null>(null)
-  const [actualRootPath, setActualRootPath] = useState<string | null>(null)
-  const [isDirectoryMode, setIsDirectoryMode] = useState(false)
-  const [isEnhancedDragMode, setIsEnhancedDragMode] = useState(false)
-  const [draggedDirectoryEntries, setDraggedDirectoryEntries] = useState<FileSystemDirectoryEntry[]>([])
-  const [draggedDirectoryNames, setDraggedDirectoryNames] = useState<string[]>([])
-  const [lastDraggedFiles, setLastDraggedFiles] = useState<DraggedFile[]>([])
+  const [directory, setDirectory] = useState<{
+    data: DirectoryData
+    rootPath: string | null
+    droppedNames?: string[]
+  } | null>(null)
   const [showRefreshHint, setShowRefreshHint] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const directoryRevision = useRef(0)
 
-  const clearDirectoryState = useCallback(() => {
-    setDirectoryData(null)
-    setActualRootPath(null)
-    setIsDirectoryMode(false)
-    setIsEnhancedDragMode(false)
-    setDraggedDirectoryEntries([])
-    setDraggedDirectoryNames([])
-    setLastDraggedFiles([])
+  const changeDirectory = useCallback((
+    data: DirectoryData | null,
+    rootPath = data?.rootPath ?? null,
+    droppedNames?: string[]
+  ) => {
+    directoryRevision.current++
+    setIsRefreshing(false)
+    setDirectory(data && { data, rootPath, droppedNames })
     setShowRefreshHint(false)
   }, [])
 
   const loadFileFromDirectory = useCallback(async (
     fileInfo: FileInfo,
-    fileContentCache: Map<string, string>,
+    fileContentCache: ReadonlyMap<string, string> | null,
     setFileData: (data: FileData) => void,
     openTabWithData: (data: FileData) => void,
     setLoading: (loading: boolean) => void
@@ -80,9 +39,8 @@ export function useDirectory(): UseDirectoryReturn {
     console.log('React: loading file from directory:', fileInfo.fullPath)
 
     // Use cached content when available (tabs cache or enhanced drag mode cache)
-    if (fileContentCache.has(fileInfo.fullPath)) {
-      console.log('React: using cached content for:', fileInfo.fullPath)
-      const cachedContent = fileContentCache.get(fileInfo.fullPath)!
+    const cachedContent = fileContentCache?.get(fileInfo.fullPath)
+    if (cachedContent !== undefined) {
       const opened = {
         content: cachedContent,
         fileName: fileInfo.name,
@@ -107,94 +65,50 @@ export function useDirectory(): UseDirectoryReturn {
       setFileData(opened)
     } catch (error) {
       console.error('React: Failed to load file from directory:', error)
-      toast.error(t('ui.messages.fileLoadFailed') + ': ' + (error as Error).message)
+      toast.error(t('ui.messages.fileLoadFailed'), { description: fileInfo.fullPath })
     } finally {
       setLoading(false)
     }
   }, [t])
 
-  const handleRefresh = useCallback(async (
-    fileContentCache: Map<string, string>,
-    setCacheBulk: (entries: Record<string, string>) => void
-  ) => {
-    if (!window.electronAPI || isRefreshing) return
-
-    // Check if we have an actual path to refresh
-    let pathToRefresh = actualRootPath
-    if (!pathToRefresh && directoryData?.rootPath) {
-      if (!directoryData.rootPath.startsWith('Dropped ')) {
-        pathToRefresh = directoryData.rootPath
-      }
+  const handleRefresh = useCallback(async (clearCache: () => void) => {
+    if (!window.electronAPI || isRefreshing) return false
+    if (!directory) return true // Single-file mode only reloads the current document.
+    if (!directory.rootPath) {
+      setShowRefreshHint(true)
+      return false
     }
 
-    // In enhanced drag mode or if we don't have a valid path, show hint
-    if (!pathToRefresh) {
-      if (isEnhancedDragMode || (directoryData?.rootPath && directoryData.rootPath.startsWith('Dropped '))) {
-        setIsRefreshing(true)
-        try {
-          // For enhanced drag mode without a system path, we can't refresh without re-dragging
-          // Show the refresh hint modal
-          console.log('React: Enhanced drag mode refresh - showing hint')
-          setShowRefreshHint(true)
-        } finally {
-          setIsRefreshing(false)
-        }
-        return
-      }
-      
-      console.log('React: No path available for refresh')
-      return
-    }
-
+    const revision = directoryRevision.current
     setIsRefreshing(true)
     try {
-      console.log('React: refreshing directory:', pathToRefresh)
-      const data = await window.electronAPI.scanDirectory(pathToRefresh)
-      if (data && data.files.length > 0) {
-        setDirectoryData(data)
-        setActualRootPath(data.rootPath)
-        // Always clear file content cache so re-opened files are read fresh from disk
-        setCacheBulk({})
-        if (isEnhancedDragMode) {
-          setIsEnhancedDragMode(false)
-        }
-        console.log('React: directory refreshed successfully with', data.files.length, 'files')
-      } else {
-        console.log('React: no files found after refresh')
+      const data = await window.electronAPI.scanDirectory(directory.rootPath)
+      // The user may have opened another folder or file during the scan.
+      if (revision !== directoryRevision.current) return false
+      if (data?.files.length) {
+        changeDirectory(data)
+        clearCache()
       }
     } catch (error) {
+      if (revision !== directoryRevision.current) return false
       console.error('React: Failed to refresh directory:', error)
-      toast.error(t('ui.messages.directoryLoadFailed') + ': ' + (error as Error).message)
+      toast.error(t('ui.messages.directoryLoadFailed'), { description: directory.rootPath })
     } finally {
-      setIsRefreshing(false)
+      if (revision === directoryRevision.current) setIsRefreshing(false)
     }
-  }, [actualRootPath, directoryData?.rootPath, isEnhancedDragMode, isRefreshing, t])
+    return true
+  }, [directory, isRefreshing, changeDirectory, t])
 
   return {
-    // State
-    directoryData,
-    actualRootPath,
-    isDirectoryMode,
-    isEnhancedDragMode,
-    draggedDirectoryEntries,
-    draggedDirectoryNames,
-    lastDraggedFiles,
+    directoryData: directory?.data,
+    isDirectoryMode: directory !== null,
+    isEnhancedDragMode: directory?.droppedNames !== undefined,
+    draggedDirectoryNames: directory?.droppedNames ?? [],
     showRefreshHint,
     isRefreshing,
-
-    // Setters
-    setDirectoryData,
-    setActualRootPath,
-    setIsDirectoryMode,
-    setIsEnhancedDragMode,
-    setDraggedDirectoryEntries,
-    setDraggedDirectoryNames,
-    setLastDraggedFiles,
     setShowRefreshHint,
-
-    // Actions
     handleRefresh,
     loadFileFromDirectory,
-    clearDirectoryState
+    changeDirectory
   }
 }

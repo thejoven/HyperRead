@@ -18,20 +18,23 @@ var main_default = {
     api.registerSidebarPanel({
       id: "toc",
       title: "\u76EE\u5F55",
+      titleLocales: { en: "Table of Contents" },
       icon: "\u{1F4D1}",
       render(container) {
+        const zh = container.lang.startsWith("zh");
         container.style.overflow = "auto";
         container.style.padding = "0";
+        const empty = `<div class="toc-empty">${zh ? "\u6253\u5F00\u6587\u6863\u540E\u663E\u793A\u76EE\u5F55" : "Open a document to see its headings."}</div>`;
         function renderToc() {
           container.innerHTML = "";
           const doc = api.getActiveDocument();
           if (!doc) {
-            container.innerHTML = '<div class="toc-empty">\u6253\u5F00\u6587\u6863\u540E\u663E\u793A\u76EE\u5F55</div>';
+            container.innerHTML = empty;
             return;
           }
           const entries = parseHeadings(doc.content);
           if (entries.length === 0) {
-            container.innerHTML = '<div class="toc-empty">\u672A\u627E\u5230\u6807\u9898</div>';
+            container.innerHTML = `<div class="toc-empty">${zh ? "\u672A\u627E\u5230\u6807\u9898" : "No headings found"}</div>`;
             return;
           }
           const header = document.createElement("div");
@@ -61,11 +64,14 @@ var main_default = {
           container.appendChild(list);
         }
         renderToc();
-        api.on("document:open", () => renderToc());
-        api.on("document:close", () => {
-          container.innerHTML = '<div class="toc-empty">\u6253\u5F00\u6587\u6863\u540E\u663E\u793A\u76EE\u5F55</div>';
-        });
+        const onClose = () => {
+          container.innerHTML = empty;
+        };
+        api.on("document:open", renderToc);
+        api.on("document:close", onClose);
         return () => {
+          api.off("document:open", renderToc);
+          api.off("document:close", onClose);
         };
       }
     });

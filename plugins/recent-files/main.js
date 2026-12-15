@@ -12,18 +12,17 @@ function getIcon(fileName) {
   const ext = fileName.split(".").pop()?.toLowerCase() || "";
   return FILE_ICONS[ext] || "\u{1F4C4}";
 }
-function formatTime(ts) {
-  const now = Date.now();
-  const diff = now - ts;
+function formatTime(ts, locale, relative) {
+  const diff = Date.now() - ts;
   if (diff < 6e4)
-    return "\u521A\u521A";
+    return locale.startsWith("zh") ? "\u521A\u521A" : "Just now";
+  if (diff >= 6048e5)
+    return new Date(ts).toLocaleDateString(locale);
   if (diff < 36e5)
-    return Math.floor(diff / 6e4) + " \u5206\u949F\u524D";
+    return relative.format(-Math.floor(diff / 6e4), "minute");
   if (diff < 864e5)
-    return Math.floor(diff / 36e5) + " \u5C0F\u65F6\u524D";
-  if (diff < 6048e5)
-    return Math.floor(diff / 864e5) + " \u5929\u524D";
-  return new Date(ts).toLocaleDateString();
+    return relative.format(-Math.floor(diff / 36e5), "hour");
+  return relative.format(-Math.floor(diff / 864e5), "day");
 }
 var main_default = {
   async onload(api) {
@@ -42,25 +41,34 @@ var main_default = {
       recentFiles = recentFiles.slice(0, maxItems);
       saveFiles();
     }
+    api.on("document:open", () => {
+      const doc = api.getActiveDocument();
+      if (doc)
+        addRecent(doc.fileName, doc.filePath);
+    });
     api.registerSidebarPanel({
       id: "recent-files",
       title: "\u6700\u8FD1\u6587\u4EF6",
+      titleLocales: { en: "Recent Files" },
       icon: "\u{1F550}",
       render(container) {
+        const locale = container.lang || "en";
+        const relative = new Intl.RelativeTimeFormat(locale);
+        const zh = locale.startsWith("zh");
         container.style.overflow = "auto";
         container.style.padding = "0";
         function renderList() {
           container.innerHTML = "";
           if (recentFiles.length === 0) {
-            container.innerHTML = '<div class="recent-empty">\u6682\u65E0\u6700\u8FD1\u6253\u5F00\u7684\u6587\u4EF6</div>';
+            container.innerHTML = `<div class="recent-empty">${zh ? "\u6682\u65E0\u6700\u8FD1\u6253\u5F00\u7684\u6587\u4EF6" : "No recent files"}</div>`;
             return;
           }
           const header = document.createElement("div");
           header.className = "recent-header";
-          header.innerHTML = "<span>\u{1F550} \u6700\u8FD1\u6587\u4EF6 (" + recentFiles.length + ")</span>";
+          header.innerHTML = `<span>\u{1F550} ${zh ? "\u6700\u8FD1\u6587\u4EF6" : "Recent Files"} (${recentFiles.length})</span>`;
           const clearBtn = document.createElement("span");
           clearBtn.className = "recent-clear";
-          clearBtn.textContent = "\u6E05\u7A7A";
+          clearBtn.textContent = zh ? "\u6E05\u7A7A" : "Clear";
           clearBtn.addEventListener("click", () => {
             recentFiles = [];
             saveFiles();
@@ -79,7 +87,7 @@ var main_default = {
                 <div class="recent-item-name">${entry.fileName}</div>
                 <div class="recent-item-path">${entry.filePath}</div>
               </div>
-              <span class="recent-item-time">${formatTime(entry.lastOpened)}</span>
+              <span class="recent-item-time">${formatTime(entry.lastOpened, locale, relative)}</span>
             `;
             li.addEventListener("click", async () => {
               try {
@@ -93,15 +101,8 @@ var main_default = {
           container.appendChild(list);
         }
         renderList();
-        api.on("document:open", () => {
-          const doc = api.getActiveDocument();
-          if (doc) {
-            addRecent(doc.fileName, doc.filePath);
-            renderList();
-          }
-        });
-        return () => {
-        };
+        api.on("document:open", renderList);
+        return () => api.off("document:open", renderList);
       }
     });
     const initialDoc = api.getActiveDocument();

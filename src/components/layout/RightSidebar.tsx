@@ -5,6 +5,7 @@ import { useResize } from '@/hooks/use-resize'
 import PluginSidebarPanel from '@/components/PluginSidebarPanel'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useTranslation } from '@/lib/i18n'
 
 interface RightSidebarProps {
   panels: RegisteredSidebarPanel[]
@@ -25,6 +26,7 @@ export default function RightSidebar({
   isCollapsed,
   onToggleCollapse,
 }: RightSidebarProps) {
+  const { t, currentLanguage } = useTranslation()
   const { elementRef, handleMouseDown } = useResize({
     minWidth: 240,
     maxWidth: 800,
@@ -43,7 +45,7 @@ export default function RightSidebar({
           size="sm"
           onClick={onToggleCollapse}
           className="h-7 w-5 p-0 opacity-50 hover:opacity-100"
-          title="展开右侧栏"
+          title={t('ui.buttons.expandRightSidebar')}
         >
           <ChevronLeft className="size-3" />
         </Button>
@@ -61,6 +63,7 @@ export default function RightSidebar({
       <div
         className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize z-10 hover:bg-primary/30 transition-colors"
         onMouseDown={handleMouseDown}
+        title={t('ui.buttons.resizeSidebar')}
       />
 
       {/* Tab bar — one button per registered plugin panel + collapse button */}
@@ -76,12 +79,12 @@ export default function RightSidebar({
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }
             `}
-            title={panel.title}
+            title={panel.titleLocales?.[currentLanguage] || panel.title}
           >
             {panel.icon && (
               <span className="text-sm leading-none">{panel.icon}</span>
             )}
-            <span className="macos-text">{panel.title}</span>
+            <span className="macos-text">{panel.titleLocales?.[currentLanguage] || panel.title}</span>
           </button>
         ))}
         <div className="flex-1" />
@@ -90,7 +93,7 @@ export default function RightSidebar({
           size="sm"
           onClick={onToggleCollapse}
           className="size-7 p-0 flex-shrink-0 opacity-50 hover:opacity-100"
-          title="收起右侧栏"
+          title={t('ui.buttons.collapseRightSidebar')}
         >
           <ChevronRight className="size-3.5" />
         </Button>
@@ -102,7 +105,7 @@ export default function RightSidebar({
           <PluginSidebarPanel key={activeP.id} panel={activeP} />
         ) : (
           <div className="flex items-center justify-center h-full">
-            <p className="text-xs text-muted-foreground">点击上方标签打开面板</p>
+            <p className="text-xs text-muted-foreground">{t('ui.messages.selectPanel')}</p>
           </div>
         )}
       </div>

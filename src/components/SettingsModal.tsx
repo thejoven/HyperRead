@@ -33,6 +33,7 @@ import { toast } from "sonner"
 import ShortcutSettings from './ShortcutSettings'
 import HelpDialog from './HelpDialog'
 import PluginSettingsRenderer from './PluginSettingsRenderer'
+import { pluginDisplayInfo } from '@/lib/plugins/display'
 import { usePlugins } from '@/contexts/PluginContext'
 import type { DefaultDocumentAppAssociation, DefaultDocumentAppStatus } from '@/types/electron'
 
@@ -63,45 +64,6 @@ interface SettingsSubCategory {
   icon: React.ReactNode
 }
 
-const DEFAULT_APP_COPY = {
-  zh: {
-    category: '默认应用',
-    title: '默认打开方式',
-    description: '将 HyperRead 设为 Markdown 与 PDF 文档的默认应用。',
-    setButton: '设为默认',
-    settingButton: '设置中...',
-    alreadyDefault: '已是默认',
-    refresh: '刷新状态',
-    unsupported: '此操作仅支持 macOS。',
-    devMode: '开发模式仅可查看状态；请安装打包后的 HyperRead.app 后再设置默认打开方式。',
-    unavailable: '当前环境不支持默认打开方式设置。',
-    loadFailed: '读取默认打开方式失败。',
-    success: '已将 HyperRead 设为默认打开方式',
-    failed: '设置默认打开方式失败',
-    statusDefault: 'HyperRead',
-    statusOther: '当前：{handler}',
-    statusUnknown: '未设置'
-  },
-  en: {
-    category: 'Default App',
-    title: 'Default Open With',
-    description: 'Set HyperRead as the default app for Markdown and PDF documents.',
-    setButton: 'Set as Default',
-    settingButton: 'Setting...',
-    alreadyDefault: 'Already Default',
-    refresh: 'Refresh Status',
-    unsupported: 'This action is only available on macOS.',
-    devMode: 'Development mode can only inspect status. Install the packaged HyperRead.app before setting defaults.',
-    unavailable: 'Default document app settings are unavailable in this environment.',
-    loadFailed: 'Failed to read default document app status.',
-    success: 'HyperRead is now the default document app',
-    failed: 'Failed to set default document app',
-    statusDefault: 'HyperRead',
-    statusOther: 'Current: {handler}',
-    statusUnknown: 'Not set'
-  }
-}
-
 export default function SettingsModal({
   isOpen,
   onClose,
@@ -114,11 +76,11 @@ export default function SettingsModal({
   showDocumentTitle,
   onShowDocumentTitleChange
 }: SettingsModalProps) {
-  const { t, currentLanguage, languages, changeLanguage } = useTranslation()
+  const { t, currentLanguage, languages, changeLanguage, translations } = useTranslation()
   const { plugins, manager } = usePlugins()
-  const defaultAppCopy = currentLanguage === 'zh' ? DEFAULT_APP_COPY.zh : DEFAULT_APP_COPY.en
+  const defaultAppCopy = translations.settings.defaultApps
   const [activeCategory, setActiveCategory] = useState('reading')
-  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(['general']))
+  const [expandedCategories, setExpandedCategories] = useState(() => new Set(['general']))
   const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false)
   const [defaultAppStatus, setDefaultAppStatus] = useState<DefaultDocumentAppStatus | null>(null)
   const [isDefaultAppBusy, setIsDefaultAppBusy] = useState(false)
@@ -126,6 +88,68 @@ export default function SettingsModal({
   // 关于页复制状态
   const [aboutCopiedGithub, setAboutCopiedGithub] = useState(false)
   const [aboutCopiedX, setAboutCopiedX] = useState(false)
+
+  const loadDefaultDocumentAppStatus = useCallback(async () => {
+    if (!window.electronAPI?.getDefaultDocumentAppStatus) {
+      setDefaultAppStatus({
+        supported: false,
+        isPackaged: false,
+        bundleId: 'com.thejoven.hyperread',
+        associations: [],
+        isDefault: false,
+        success: false,
+        error: defaultAppCopy.unavailable
+      })
+      return
+    }
+
+    setIsDefaultAppBusy(true)
+    try {
+      const status = await window.electronAPI.getDefaultDocumentAppStatus()
+      setDefaultAppStatus(status)
+    } catch {
+      setDefaultAppStatus({
+        supported: window.electronAPI?.platform === 'darwin',
+        isPackaged: false,
+        bundleId: 'com.thejoven.hyperread',
+        associations: [],
+        isDefault: false,
+        success: false,
+        error: defaultAppCopy.loadFailed
+      })
+    } finally {
+      setIsDefaultAppBusy(false)
+    }
+  }, [defaultAppCopy])
+
+  // ESC 键关闭弹窗
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Keep keyboard navigation in Settings from paging the underlying book
+      // or closing a search when the user returns to the document.
+      e.stopPropagation()
+      if (e.key !== 'Escape') return
+      if (isHelpDialogOpen) setIsHelpDialogOpen(false)
+      else onClose()
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    document.body.style.overflow = 'hidden'
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = 'unset'
+    }
+  }, [isOpen, onClose, isHelpDialogOpen])
+
+  useEffect(() => {
+    if (isOpen && activeCategory === 'defaultApps') {
+      void loadDefaultDocumentAppStatus()
+    }
+  }, [activeCategory, isOpen, loadDefaultDocumentAppStatus])
+
+  if (!isOpen) return null
 
   // 动态设置分类，使用多语言（支持二级分类）
   const settingsCategories: SettingsCategory[] = [
@@ -151,14 +175,14 @@ export default function SettingsModal({
         },
         {
           id: 'defaultApps',
-          label: defaultAppCopy.category,
+          label: t('settings.categories.defaultApps'),
           icon: <FileText className="size-3.5" />
         }
       ]
     },
     {
       id: 'plugins',
-      label: '插件',
+      label: t('settings.categories.plugins'),
       icon: <Puzzle className="size-4" />
     },
     // 底部增加"关于软件"入口
@@ -181,66 +205,6 @@ export default function SettingsModal({
       return newSet
     })
   }
-
-  const loadDefaultDocumentAppStatus = useCallback(async () => {
-    if (!window.electronAPI?.getDefaultDocumentAppStatus) {
-      setDefaultAppStatus({
-        supported: false,
-        isPackaged: false,
-        bundleId: 'com.thejoven.hyperread',
-        associations: [],
-        isDefault: false,
-        success: false,
-        error: defaultAppCopy.unavailable
-      })
-      return
-    }
-
-    setIsDefaultAppBusy(true)
-    try {
-      const status = await window.electronAPI.getDefaultDocumentAppStatus()
-      setDefaultAppStatus(status)
-    } catch (error) {
-      setDefaultAppStatus({
-        supported: window.electronAPI?.platform === 'darwin',
-        isPackaged: false,
-        bundleId: 'com.thejoven.hyperread',
-        associations: [],
-        isDefault: false,
-        success: false,
-        error: error instanceof Error ? error.message : defaultAppCopy.loadFailed
-      })
-    } finally {
-      setIsDefaultAppBusy(false)
-    }
-  }, [defaultAppCopy])
-
-  // ESC 键关闭弹窗
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose()
-      }
-    }
-
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = 'hidden'
-    }
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = 'unset'
-    }
-  }, [isOpen, onClose])
-
-  useEffect(() => {
-    if (isOpen && activeCategory === 'defaultApps') {
-      void loadDefaultDocumentAppStatus()
-    }
-  }, [activeCategory, isOpen, loadDefaultDocumentAppStatus])
-
-  if (!isOpen) return null
 
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
@@ -419,23 +383,29 @@ export default function SettingsModal({
             <p className="text-xs text-muted-foreground">{t('settings.language.description')}</p>
           </div>
           <div className="space-y-2">
-            {languages.map((language) => (
-              <Button
-                key={language.code}
-                variant={currentLanguage === language.code ? "default" : "outline"}
-                size="sm"
-                onClick={() => changeLanguage(language.code)}
-                className="w-full justify-between h-8 macos-button"
-              >
-                <span className="flex items-center gap-2">
-                  <span>{language.nativeName}</span>
-                  <span className="text-xs text-muted-foreground">({language.name})</span>
-                </span>
-                {currentLanguage === language.code && (
-                  <Check className="size-3" />
-                )}
-              </Button>
-            ))}
+            {languages.map((language) => {
+              const localName = t(`settings.language.names.${language.code}`)
+              return (
+                <Button
+                  key={language.code}
+                  variant={currentLanguage === language.code ? "default" : "outline"}
+                  aria-pressed={currentLanguage === language.code}
+                  size="sm"
+                  onClick={() => changeLanguage(language.code)}
+                  className="w-full justify-between h-8 macos-button"
+                >
+                  <span className="flex items-center gap-2">
+                    <span lang={language.code}>{language.nativeName}</span>
+                    {localName !== language.nativeName && (
+                      <span className="text-xs text-muted-foreground">({localName})</span>
+                    )}
+                  </span>
+                  {currentLanguage === language.code && (
+                    <Check className="size-3" />
+                  )}
+                </Button>
+              )
+            })}
           </div>
         </div>
       </div>
@@ -463,8 +433,8 @@ export default function SettingsModal({
       } else {
         toast.error(status.error || defaultAppCopy.failed)
       }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : defaultAppCopy.failed)
+    } catch {
+      toast.error(defaultAppCopy.failed)
     } finally {
       setIsDefaultAppBusy(false)
     }
@@ -554,9 +524,9 @@ export default function SettingsModal({
                   }`}
                 >
                   {item.isDefault
-                    ? defaultAppCopy.statusDefault
+                    ? t('app.name')
                     : item.currentHandler
-                      ? defaultAppCopy.statusOther.replace('{handler}', item.currentHandler)
+                      ? t('settings.defaultApps.statusOther', { handler: item.currentHandler })
                       : defaultAppCopy.statusUnknown}
                 </span>
               </div>
@@ -582,7 +552,9 @@ export default function SettingsModal({
   // 渲染关于软件内容（迁移自 AboutModal）
   const renderAboutSettings = () => {
     const version = packageJson.version
-    const platform = (window as any).electronAPI?.platform === 'darwin' ? 'macOS' : (window as any).electronAPI?.platform || 'Web'
+    const platformId = window.electronAPI?.platform
+    const platforms: Record<string, string> = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }
+    const platform = platformId ? platforms[platformId] ?? platformId : t('about.web')
 
     const copyToClipboard = async (text: string, setCopied: (copied: boolean) => void) => {
       try {
@@ -665,7 +637,7 @@ export default function SettingsModal({
             <div className="flex size-16 flex-shrink-0 items-center justify-center rounded-[16px] border border-white/40 bg-background/80 shadow-lg shadow-primary/10 ring-1 ring-primary/15">
               <img
                 src="./logo.png"
-                alt="HyperRead Logo"
+                alt={t('about.logo')}
                 className="size-12 object-contain"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement
@@ -681,7 +653,7 @@ export default function SettingsModal({
                 <span>{t('about.title')}</span>
               </div>
               <h2 className="macos-text-title text-2xl font-bold leading-tight tracking-normal text-foreground">
-                HyperRead
+                {t('app.name')}
               </h2>
               <p className="macos-text mt-1 max-w-md text-sm leading-5 text-muted-foreground">
                 {t('about.description')}
@@ -709,7 +681,7 @@ export default function SettingsModal({
                 type="button"
                 onClick={() => copyToClipboard(url, setCopied)}
                 className="rounded-lg border border-border/35 bg-background/65 px-3 py-2 text-left shadow-sm transition-colors hover:bg-background/90"
-                aria-label={`${label}: ${value}`}
+                aria-label={t(copied ? 'about.copiedLink' : 'about.copyLink', { site: label, url: value })}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5">
@@ -751,7 +723,7 @@ export default function SettingsModal({
           </div>
 
           <p className="macos-text pt-2 text-center text-xs text-muted-foreground/60">
-            © 2025 theJoven. All rights reserved.
+            {t('about.copyright')}
           </p>
         </div>
       </div>
@@ -760,35 +732,36 @@ export default function SettingsModal({
 
   // 渲染插件设置
   const renderPluginsSettings = () => {
+    const copy = translations.settings.plugins
+    const handleRefresh = () => manager?.initialize()
+
     const handleInstall = async () => {
-      const zipPath = await window.electronAPI?.pluginAPI?.openZipDialog()
-      if (!zipPath) return
       try {
-        const result = await window.electronAPI?.pluginAPI?.installZip(zipPath)
-        if (result?.success) {
-          toast.success(`插件 "${result.manifest.name}" 安装成功`)
-          await manager?.initialize()
+        const api = window.electronAPI?.pluginAPI
+        if (!api) return
+        const zipPath = await api.openZipDialog({ title: copy.dialogTitle, filterName: copy.dialogFilter })
+        if (!zipPath) return
+        const result = await api.installZip(zipPath)
+        if (!result.success) {
+          toast.error(copy.installErrors[result.error] ?? copy.installErrors.failed)
+          return
         }
-      } catch (e) {
-        toast.error('安装失败：' + (e as Error).message)
+        const { name } = pluginDisplayInfo(result.manifest, currentLanguage)
+        toast.success(t('settings.plugins.installed', { name }))
+        await handleRefresh()
+      } catch (error) {
+        console.error('Plugin installation failed', error)
+        toast.error(copy.installErrors.failed)
       }
-    }
-
-    const handleRefresh = async () => {
-      await manager?.initialize()
-    }
-
-    const handleUninstalled = async () => {
-      await manager?.initialize()
     }
 
     return (
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3 py-2 px-3 bg-muted/20 rounded-lg">
           <div>
-            <div className="text-sm font-medium text-foreground mb-1">已安装插件</div>
+            <div className="text-sm font-medium text-foreground mb-1">{copy.title}</div>
             <p className="text-xs text-muted-foreground">
-              支持从 .zip 文件安装，包内须有 manifest.json 和 main.js。
+              {copy.description}
             </p>
           </div>
           <div className="flex gap-1.5 flex-shrink-0">
@@ -798,7 +771,7 @@ export default function SettingsModal({
               className="h-7 px-3 text-xs"
               onClick={handleInstall}
             >
-              安装插件
+              {copy.install}
             </Button>
             <Button
               variant="outline"
@@ -806,19 +779,19 @@ export default function SettingsModal({
               className="h-7 px-2 text-xs"
               onClick={handleRefresh}
             >
-              刷新
+              {copy.refresh}
             </Button>
           </div>
         </div>
         {plugins.length === 0 ? (
           <div className="text-center py-8">
-            <p className="text-sm text-muted-foreground">未安装任何插件</p>
-            <p className="text-xs text-muted-foreground mt-1">点击"安装插件"选择 .zip 文件</p>
+            <p className="text-sm text-muted-foreground">{copy.empty}</p>
+            <p className="text-xs text-muted-foreground mt-1">{copy.emptyHint}</p>
           </div>
         ) : (
           <div className="space-y-2">
             {plugins.map(plugin => (
-              <PluginSettingsRenderer key={plugin.manifest.id} plugin={plugin} onUninstalled={handleUninstalled} />
+              <PluginSettingsRenderer key={plugin.manifest.id} plugin={plugin} onUninstalled={handleRefresh} />
             ))}
           </div>
         )}
@@ -853,13 +826,18 @@ export default function SettingsModal({
         className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-50 macos-fade-in p-4"
         onClick={handleBackdropClick}
       >
-        <Card className="w-[800px] h-[600px] glass-effect border border-border/30 shadow-2xl macos-scale-in overflow-hidden flex flex-col">
+        <Card
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('settings.title')}
+          className="w-[800px] h-[600px] glass-effect border border-border/30 shadow-2xl macos-scale-in overflow-hidden flex flex-col"
+        >
           {/* 主体内容区 - 固定高度，横向布局 */}
           <div className="flex flex-1 overflow-hidden">
             {/* 左侧导航栏 - 灰色背景，增加宽度以支持二级分类 */}
             <div className="w-48 bg-muted/30 border-r border-border/20 flex-shrink-0 overflow-y-auto flex flex-col">
             <div className="p-3">
-              <nav className="space-y-1">
+              <nav aria-label={t('settings.title')} className="space-y-1">
                 {settingsCategories.map((category) => (
                   <div key={category.id}>
                     {/* 一级分类 */}

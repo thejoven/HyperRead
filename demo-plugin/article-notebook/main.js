@@ -3,11 +3,91 @@ const AI_PANEL_ID = 'ai-assistant'
 const CONTEXT_CHARS = 80
 const MAX_PROMPT_TEXT = 2400
 
+const language = () => document.documentElement.lang.startsWith('zh') ? 'zh' : 'en'
+const COPY = {
+  panel: { zh: '记事本', en: 'Notebook' },
+  open: { zh: '打开文章记事本', en: 'Open Article Notebook' },
+  noDocument: { zh: '未打开文章', en: 'No document open' },
+  autosave: { zh: '自动保存', en: 'Autosave' },
+  idle: { zh: '待机', en: 'Idle' },
+  empty: { zh: '没有打开的文章', en: 'No document open' },
+  emptyHint: { zh: '打开文档后，这里会显示全文笔记、选区和高亮。', en: 'Open a document to see its notes, selection and highlights.' },
+  highlights: { zh: '高亮', en: 'Highlights' },
+  notes: { zh: '笔记', en: 'Notes' },
+  written: { zh: '已写', en: 'Added' },
+  blank: { zh: '空', en: 'Empty' },
+  selection: { zh: '选区', en: 'Selection' },
+  none: { zh: '无', en: 'None' },
+  documentNote: { zh: '全文笔记', en: 'Document Notes' },
+  notePlaceholder: { zh: '记录这篇文章的摘要、疑问、想法或待办...', en: 'Add a summary, questions, ideas or tasks…' },
+  sendNote: { zh: '发给 AI', en: 'Send to AI' },
+  copy: { zh: '复制', en: 'Copy' },
+  currentSelection: { zh: '当前选区', en: 'Current Selection' },
+  noSelection: { zh: '暂无选区', en: 'No text selected' },
+  selectionPlaceholder: { zh: '给这段文字写一条笔记（可选）...', en: 'Add a note to this selection (optional)…' },
+  color: { zh: '高亮颜色', en: 'Highlight Color' },
+  highlight: { zh: '高亮', en: 'Highlight' },
+  sendSelection: { zh: '发送到 AI', en: 'Send to AI' },
+  clear: { zh: '清除', en: 'Clear' },
+  textNotes: { zh: '文本笔记', en: 'Highlight Notes' },
+  noHighlights: { zh: '还没有高亮', en: 'No highlights yet' },
+  highlightPlaceholder: { zh: '给这段高亮补充笔记...', en: 'Add a note to this highlight…' },
+  jump: { zh: '定位', en: 'Locate' },
+  delete: { zh: '删除', en: 'Delete' },
+  addNote: { zh: '记笔记', en: 'Add Note' },
+  askAI: { zh: '问 AI', en: 'Ask AI' },
+  view: { zh: '点击在记事本中查看', en: 'View in Notebook' },
+  hasNote: { zh: '有全文笔记', en: 'Notes added' },
+  noNote: { zh: '无全文笔记', en: 'No notes' },
+  yellow: { zh: '黄', en: 'Yellow' },
+  green: { zh: '绿', en: 'Green' },
+  blue: { zh: '蓝', en: 'Blue' },
+  pink: { zh: '粉', en: 'Pink' },
+  noteSaved: { zh: '全文笔记已保存', en: 'Document notes saved' },
+  noteCopied: { zh: '已复制全文笔记', en: 'Document notes copied' },
+  highlightSaved: { zh: '文本笔记已保存', en: 'Highlight note saved' },
+  selectText: { zh: '请先在正文中框选一段文字', en: 'Select text in the document first.' },
+  addedBoth: { zh: '已保存高亮和文本笔记', en: 'Highlight and note saved' },
+  addedHighlight: { zh: '已添加高亮', en: 'Highlight added' },
+  deletedHighlight: { zh: '已删除高亮', en: 'Highlight deleted' },
+  locating: { zh: '正在重新定位高亮', en: 'Locating highlight…' },
+  writeFirst: { zh: '全文笔记为空，先写一点再发送给 AI', en: 'Add a note before sending it to the AI assistant.' },
+  selectFirst: { zh: '请先框选一段文字', en: 'Select some text first.' },
+  sent: { zh: '已发送到 AI 助手', en: 'Sent to the AI assistant' },
+  analyzeNotes: {
+    zh: '下面是我的全文笔记，请帮我整理结构、提炼重点、指出遗漏或可继续追问的问题。',
+    en: 'Please organize my notes, summarize the key points and suggest anything I missed or could explore further.',
+  },
+  notesLabel: { zh: '全文笔记：', en: 'Document notes' },
+  analyzeSelection: { zh: '请分析我框选的这段文字。', en: 'Please analyze the passage I selected.' },
+  analyzeHighlight: { zh: '请分析我在文章中保存的这条高亮和笔记。', en: 'Please analyze the highlight and note I saved in this document.' },
+  context: { zh: '上下文：', en: 'Context' },
+  selectionMarker: { zh: '【框选文本】', en: '[selected text]' },
+  selectionLabel: { zh: '框选文本：', en: 'Selected text' },
+  noteLabel: { zh: '我的笔记：', en: 'My note' },
+  questions: {
+    zh: '请给出：1. 这段话的核心意思；2. 关键概念或隐含前提；3. 我可以继续追问的 3 个问题。',
+    en: 'Please explain the main idea, identify key concepts or implicit assumptions and suggest three follow-up questions.',
+  },
+}
+const t = key => COPY[key][language()]
+
+function selectionCount(state) {
+  const count = state.selectedText.length
+  if (!count) return t('none')
+  return language() === 'zh' ? `${count} 字` : `${count} ${count === 1 ? 'char' : 'chars'}`
+}
+
+function highlightTitle(note) {
+  if (!note) return t('view')
+  return language() === 'zh' ? `笔记：${note}` : `Note — ${note}`
+}
+
 const HIGHLIGHT_COLORS = [
-  { id: 'yellow', label: '黄', value: 'rgba(250, 204, 21, 0.42)' },
-  { id: 'green', label: '绿', value: 'rgba(34, 197, 94, 0.30)' },
-  { id: 'blue', label: '蓝', value: 'rgba(59, 130, 246, 0.28)' },
-  { id: 'pink', label: '粉', value: 'rgba(244, 114, 182, 0.30)' },
+  { id: 'yellow', value: 'rgba(250, 204, 21, 0.42)' },
+  { id: 'green', value: 'rgba(34, 197, 94, 0.30)' },
+  { id: 'blue', value: 'rgba(59, 130, 246, 0.28)' },
+  { id: 'pink', value: 'rgba(244, 114, 182, 0.30)' },
 ]
 
 export default {
@@ -23,7 +103,8 @@ export default {
 
     state.sidebarHandle = api.registerSidebarPanel({
       id: PANEL_ID,
-      title: '记事本',
+      title: t('panel'),
+      titleLocales: COPY.panel,
       icon: '📝',
       render(container) {
         state.panelEl = container
@@ -38,14 +119,16 @@ export default {
 
     state.statusHandle = api.addStatusBarItem({
       id: 'article-notebook-status',
-      text: '记事本: —',
-      tooltip: '打开文章记事本',
+      text: t('panel') + ' · —',
+      tooltip: t('open'),
+      tooltipLocales: COPY.open,
       onClick: () => openPluginPanel(PANEL_ID)
     })
 
     state.onDocumentOpen = (fileData) => {
       state.currentDoc = fileData
       state.selectedText = ''
+      state.selectionNote = ''
       state.selectedMeta = null
       state.activeHighlightId = null
       hideSelectionPopover(state)
@@ -58,6 +141,7 @@ export default {
       clearRenderedHighlights()
       state.currentDoc = null
       state.selectedText = ''
+      state.selectionNote = ''
       state.selectedMeta = null
       state.activeHighlightId = null
       hideSelectionPopover(state)
@@ -65,6 +149,22 @@ export default {
       updateStatusItem(state)
     }
 
+    state.onLanguageChange = () => {
+      updateStatusItem(state)
+      if (state.panelEl && state.panelLanguage !== language()) renderPanel(state)
+      if (state.popoverEl) {
+        const labels = ['highlight', 'addNote', 'askAI']
+        state.popoverEl.querySelectorAll('button').forEach((button, i) => { button.textContent = t(labels[i]) })
+      }
+      const entry = ensureDocEntry(state)
+      if (entry?.highlights.length) {
+        const notes = new Map(entry.highlights.map(item => [item.id, item.note]))
+        document.querySelectorAll('mark[data-article-notebook-highlight]').forEach(mark => {
+          mark.title = highlightTitle(notes.get(mark.dataset.articleNotebookHighlight))
+        })
+      }
+    }
+    api.on('language:change', state.onLanguageChange)
     api.on('document:open', state.onDocumentOpen)
     api.on('tab:activate', state.onDocumentOpen)
     api.on('document:close', state.onDocumentClose)
@@ -85,7 +185,8 @@ export default {
 
     api.addCommand({
       id: 'open-article-notebook',
-      name: '打开文章记事本',
+      name: t('open'),
+      nameLocales: COPY.open,
       callback: () => openPluginPanel(PANEL_ID)
     })
 
@@ -104,6 +205,7 @@ export default {
     hideSelectionPopover(state)
     cleanupRootClick(state)
 
+    state.api.off('language:change', state.onLanguageChange)
     if (state.onDocumentOpen) {
       state.api.off('document:open', state.onDocumentOpen)
       state.api.off('tab:activate', state.onDocumentOpen)
@@ -130,13 +232,15 @@ function createState(api) {
     data: { documents: {} },
     currentDoc: null,
     panelEl: null,
+    panelLanguage: null,
     selectedText: '',
     selectedMeta: null,
     selectedColor: HIGHLIGHT_COLORS[0].value,
     activeHighlightId: null,
     sidebarHandle: null,
     statusHandle: null,
-    statusText: '',
+    statusKey: '',
+    selectionNote: '',
     statusTimer: null,
     saveTimer: null,
     selectionTimer: null,
@@ -144,6 +248,7 @@ function createState(api) {
     popoverEl: null,
     rootClickEl: null,
     rootClickHandler: null,
+    onLanguageChange: null,
     onDocumentOpen: null,
     onDocumentClose: null,
     onSelectionChange: null,
@@ -222,6 +327,7 @@ function renderPanel(state) {
   const container = state.panelEl
   if (!container) return
 
+  state.panelLanguage = language()
   container.innerHTML = ''
   const root = createEl('div', 'an-root')
   container.append(root)
@@ -229,21 +335,21 @@ function renderPanel(state) {
   const header = createEl('div', 'an-header')
   const titleWrap = createEl('div', 'an-title-wrap')
   titleWrap.append(
-    createEl('div', 'an-title', '记事本'),
-    createEl('div', 'an-subtitle', state.currentDoc ? state.currentDoc.fileName : '未打开文章')
+    createEl('div', 'an-title', t('panel')),
+    createEl('div', 'an-subtitle', state.currentDoc ? state.currentDoc.fileName : t('noDocument'))
   )
   header.append(titleWrap)
 
   const entry = ensureDocEntry(state)
   const highlightCount = entry?.highlights.length || 0
-  header.append(createEl('div', 'an-pill', state.currentDoc ? '自动保存' : '待机'))
+  header.append(createEl('div', 'an-pill', state.currentDoc ? t('autosave') : t('idle')))
   root.append(header)
 
   if (!state.currentDoc || !entry) {
     const empty = createEl('div', 'an-empty')
     empty.append(
-      createEl('div', 'an-empty-title', '没有打开的文章'),
-      createEl('div', 'an-empty-text', '打开文档后，这里会显示全文笔记、选区和高亮。')
+      createEl('div', 'an-empty-title', t('empty')),
+      createEl('div', 'an-empty-text', t('emptyHint'))
     )
     root.append(empty)
     return
@@ -254,16 +360,16 @@ function renderPanel(state) {
   root.append(renderSelectionSection(state, entry))
   root.append(renderHighlightsSection(state, entry))
 
-  const status = createEl('div', 'an-status', state.statusText)
+  const status = createEl('div', 'an-status', state.statusKey ? t(state.statusKey) : '')
   root.append(status)
 }
 
 function renderOverview(state, entry, highlightCount) {
   const overview = createEl('div', 'an-overview')
   overview.append(
-    renderStat('高亮', String(highlightCount)),
-    renderStat('笔记', entry.articleNote.trim() ? '已写' : '空'),
-    renderStat('选区', state.selectedText ? `${state.selectedText.length} 字` : '无')
+    renderStat(t('highlights'), String(highlightCount)),
+    renderStat(t('notes'), entry.articleNote.trim() ? t('written') : t('blank')),
+    renderStat(t('selection'), selectionCount(state))
   )
   return overview
 }
@@ -277,31 +383,31 @@ function renderStat(label, value) {
 function renderArticleNoteSection(state, entry) {
   const section = createEl('section', 'an-section an-section-note')
   const header = createEl('div', 'an-section-header')
-  header.append(createEl('div', 'an-section-title', '全文笔记'), createEl('div', 'an-muted', '自动保存'))
+  header.append(createEl('div', 'an-section-title', t('documentNote')), createEl('div', 'an-muted', t('autosave')))
   section.append(header)
 
   const textarea = document.createElement('textarea')
   textarea.className = 'an-doc-note'
   textarea.value = entry.articleNote
-  textarea.placeholder = '记录这篇文章的摘要、疑问、想法或待办...'
+  textarea.placeholder = t('notePlaceholder')
   textarea.addEventListener('input', () => {
     entry.articleNote = textarea.value
     entry.updatedAt = new Date().toISOString()
-    setStatus(state, '全文笔记已保存')
+    setStatus(state, 'noteSaved')
     updateStatusItem(state)
     saveSoon(state)
   })
   section.append(textarea)
 
   const actions = createEl('div', 'an-actions')
-  const sendBtn = createButton('发给 AI', 'an-btn primary')
+  const sendBtn = createButton(t('sendNote'), 'an-btn primary')
   sendBtn.addEventListener('click', () => sendArticleNoteToAI(state, entry))
   actions.append(sendBtn)
 
-  const copyBtn = createButton('复制', 'an-btn')
+  const copyBtn = createButton(t('copy'), 'an-btn')
   copyBtn.addEventListener('click', async () => {
     await navigator.clipboard.writeText(entry.articleNote || '')
-    setStatus(state, '已复制全文笔记')
+    setStatus(state, 'noteCopied')
   })
   actions.append(copyBtn)
 
@@ -312,11 +418,11 @@ function renderArticleNoteSection(state, entry) {
 function renderSelectionSection(state) {
   const section = createEl('section', 'an-section')
   const header = createEl('div', 'an-section-header')
-  header.append(createEl('div', 'an-section-title', '当前选区'), createEl('div', 'an-muted', state.selectedText ? `${state.selectedText.length} 字` : '无'))
+  header.append(createEl('div', 'an-section-title', t('currentSelection')), createEl('div', 'an-muted', selectionCount(state)))
   section.append(header)
 
   if (!state.selectedText) {
-    const empty = createEl('div', 'an-inline-empty', '暂无选区')
+    const empty = createEl('div', 'an-inline-empty', t('noSelection'))
     section.append(empty)
     return section
   }
@@ -326,15 +432,17 @@ function renderSelectionSection(state) {
 
   const note = document.createElement('textarea')
   note.className = 'an-note-input'
-  note.placeholder = '给这段文字写一条笔记（可选）...'
+  note.placeholder = t('selectionPlaceholder')
+  note.value = state.selectionNote
+  note.addEventListener('input', () => { state.selectionNote = note.value })
   card.append(note)
 
   const colorRow = createEl('div', 'an-color-row')
-  colorRow.append(createEl('span', 'an-color-label', '高亮颜色'))
+  colorRow.append(createEl('span', 'an-color-label', t('color')))
   HIGHLIGHT_COLORS.forEach(color => {
     const swatch = document.createElement('button')
     swatch.className = `an-swatch${state.selectedColor === color.value ? ' active' : ''}`
-    swatch.title = color.label
+    swatch.title = t(color.id)
     swatch.style.background = color.value
     swatch.addEventListener('click', () => {
       state.selectedColor = color.value
@@ -345,17 +453,18 @@ function renderSelectionSection(state) {
   card.append(colorRow)
 
   const actions = createEl('div', 'an-actions')
-  const highlightBtn = createButton('高亮', 'an-btn primary')
+  const highlightBtn = createButton(t('highlight'), 'an-btn primary')
   highlightBtn.addEventListener('click', () => addHighlightFromSelection(state, note.value.trim()))
   actions.append(highlightBtn)
 
-  const aiBtn = createButton('发送到 AI', 'an-btn')
+  const aiBtn = createButton(t('sendSelection'), 'an-btn')
   aiBtn.addEventListener('click', () => sendSelectionToAI(state, note.value.trim()))
   actions.append(aiBtn)
 
-  const clearBtn = createButton('清除', 'an-btn')
+  const clearBtn = createButton(t('clear'), 'an-btn')
   clearBtn.addEventListener('click', () => {
     state.selectedText = ''
+    state.selectionNote = ''
     state.selectedMeta = null
     hideSelectionPopover(state)
     renderPanel(state)
@@ -370,11 +479,11 @@ function renderSelectionSection(state) {
 function renderHighlightsSection(state, entry) {
   const section = createEl('section', 'an-section an-section-highlights')
   const header = createEl('div', 'an-section-header')
-  header.append(createEl('div', 'an-section-title', '文本笔记'), createEl('div', 'an-muted', `${entry.highlights.length} 条`))
+  header.append(createEl('div', 'an-section-title', t('textNotes')), createEl('div', 'an-muted', language() === 'zh' ? `${entry.highlights.length} 条` : String(entry.highlights.length)))
   section.append(header)
 
   if (entry.highlights.length === 0) {
-    const empty = createEl('div', 'an-inline-empty', '还没有高亮')
+    const empty = createEl('div', 'an-inline-empty', t('noHighlights'))
     section.append(empty)
     return section
   }
@@ -394,26 +503,26 @@ function renderHighlightsSection(state, entry) {
     const note = document.createElement('textarea')
     note.className = 'an-note-input'
     note.value = highlight.note || ''
-    note.placeholder = '给这段高亮补充笔记...'
+    note.placeholder = t('highlightPlaceholder')
     note.addEventListener('input', () => {
       highlight.note = note.value
       highlight.updatedAt = new Date().toISOString()
       entry.updatedAt = highlight.updatedAt
-      setStatus(state, '文本笔记已保存')
+      setStatus(state, 'highlightSaved')
       saveSoon(state)
     })
     card.append(note)
 
     const actions = createEl('div', 'an-actions')
-    const jumpBtn = createButton('定位', 'an-btn')
+    const jumpBtn = createButton(t('jump'), 'an-btn')
     jumpBtn.addEventListener('click', () => scrollToHighlight(state, highlight.id))
     actions.append(jumpBtn)
 
-    const aiBtn = createButton('发送到 AI', 'an-btn')
+    const aiBtn = createButton(t('sendSelection'), 'an-btn')
     aiBtn.addEventListener('click', () => sendHighlightToAI(state, highlight))
     actions.append(aiBtn)
 
-    const delBtn = createButton('删除', 'an-btn danger')
+    const delBtn = createButton(t('delete'), 'an-btn danger')
     delBtn.addEventListener('click', () => deleteHighlight(state, entry, highlight.id))
     actions.append(delBtn)
 
@@ -466,6 +575,9 @@ function captureSelection(state, showPopover) {
   }
 
   const meta = buildSelectionMeta(root, range, text)
+  if (state.selectedText !== meta.text || state.selectedMeta?.startOffset !== meta.startOffset) {
+    state.selectionNote = ''
+  }
   state.selectedText = meta.text
   state.selectedMeta = meta
   renderPanel(state)
@@ -517,16 +629,16 @@ function showSelectionPopover(state, range) {
   const popover = createEl('div', 'article-notebook-popover')
   popover.addEventListener('mousedown', event => event.preventDefault())
 
-  const highlightBtn = createButton('高亮', '')
+  const highlightBtn = createButton(t('highlight'), '')
   highlightBtn.addEventListener('click', () => addHighlightFromSelection(state, ''))
 
-  const noteBtn = createButton('记笔记', '')
+  const noteBtn = createButton(t('addNote'), '')
   noteBtn.addEventListener('click', () => {
     openPluginPanel(PANEL_ID)
     addHighlightFromSelection(state, '')
   })
 
-  const aiBtn = createButton('问 AI', '')
+  const aiBtn = createButton(t('askAI'), '')
   aiBtn.addEventListener('click', () => sendSelectionToAI(state, ''))
 
   popover.append(highlightBtn, noteBtn, aiBtn)
@@ -548,7 +660,7 @@ function addHighlightFromSelection(state, note) {
   const entry = ensureDocEntry(state)
   const meta = state.selectedMeta
   if (!entry || !meta?.text) {
-    setStatus(state, '请先在正文中框选一段文字')
+    setStatus(state, 'selectText')
     return
   }
 
@@ -565,6 +677,7 @@ function addHighlightFromSelection(state, note) {
     updatedAt: now,
   }
 
+  state.selectionNote = ''
   entry.highlights.push(highlight)
   entry.updatedAt = now
   state.activeHighlightId = highlight.id
@@ -575,7 +688,7 @@ function addHighlightFromSelection(state, note) {
   scheduleHighlightRender(state)
   hideSelectionPopover(state)
   openPluginPanel(PANEL_ID)
-  setStatus(state, note ? '已保存高亮和文本笔记' : '已添加高亮')
+  setStatus(state, note ? 'addedBoth' : 'addedHighlight')
 }
 
 function deleteHighlight(state, entry, id) {
@@ -586,7 +699,7 @@ function deleteHighlight(state, entry, id) {
   updateStatusItem(state)
   renderPanel(state)
   scheduleHighlightRender(state)
-  setStatus(state, '已删除高亮')
+  setStatus(state, 'deletedHighlight')
 }
 
 function scheduleHighlightRender(state) {
@@ -743,7 +856,7 @@ function replaceTextNodeWithSegments(node, segments) {
     mark.className = `article-notebook-highlight${segment.active ? ' active' : ''}`
     mark.dataset.articleNotebookHighlight = segment.highlight.id
     mark.style.setProperty('--an-highlight-color', segment.highlight.color || HIGHLIGHT_COLORS[0].value)
-    mark.title = segment.highlight.note ? `笔记：${segment.highlight.note}` : '点击在记事本中查看'
+    mark.title = highlightTitle(segment.highlight.note)
     mark.textContent = text.slice(segment.start, segment.end)
     fragment.append(mark)
     cursor = segment.end
@@ -785,7 +898,7 @@ function scrollToHighlight(state, id) {
   const mark = document.querySelector(selector)
   if (!mark) {
     scheduleHighlightRender(state)
-    setStatus(state, '正在重新定位高亮')
+    setStatus(state, 'locating')
     return
   }
 
@@ -805,15 +918,15 @@ function scrollToHighlight(state, id) {
 
 function sendArticleNoteToAI(state, entry) {
   if (!entry.articleNote.trim()) {
-    setStatus(state, '全文笔记为空，先写一点再发送给 AI')
+    setStatus(state, 'writeFirst')
     return
   }
 
   const prompt = [
-    `我正在阅读《${state.currentDoc.fileName}》。`,
-    '下面是我的全文笔记，请帮我整理结构、提炼重点、指出遗漏或可继续追问的问题。',
+    language() === 'zh' ? `我正在阅读《${state.currentDoc.fileName}》。` : `I'm reading “${state.currentDoc.fileName}”.`,
+    t('analyzeNotes'),
     '',
-    '全文笔记：',
+    t('notesLabel'),
     entry.articleNote.trim(),
   ].join('\n')
   sendToAI(state, prompt)
@@ -822,12 +935,12 @@ function sendArticleNoteToAI(state, entry) {
 function sendSelectionToAI(state, note) {
   const meta = state.selectedMeta
   if (!meta?.text) {
-    setStatus(state, '请先框选一段文字')
+    setStatus(state, 'selectFirst')
     return
   }
 
   const prompt = buildTextPrompt(state.currentDoc, {
-    title: '请分析我框选的这段文字',
+    title: t('analyzeSelection'),
     text: meta.text,
     note,
     prefix: meta.prefix,
@@ -838,7 +951,7 @@ function sendSelectionToAI(state, note) {
 
 function sendHighlightToAI(state, highlight) {
   const prompt = buildTextPrompt(state.currentDoc, {
-    title: '请分析我在文章中保存的这条高亮和笔记',
+    title: t('analyzeHighlight'),
     text: highlight.text,
     note: highlight.note,
     prefix: highlight.prefix,
@@ -849,25 +962,25 @@ function sendHighlightToAI(state, highlight) {
 
 function buildTextPrompt(doc, payload) {
   const lines = [
-    `${payload.title}。`,
-    `文章：${doc?.fileName || '当前文章'}`,
+    payload.title,
+    language() === 'zh' ? `文章：${doc?.fileName || '当前文章'}` : `Document — ${doc?.fileName || 'Current document'}`,
     '',
   ]
 
   if (payload.prefix || payload.suffix) {
-    lines.push('上下文：')
-    lines.push(clampText(`${payload.prefix || ''}【框选文本】${payload.suffix || ''}`, MAX_PROMPT_TEXT))
+    lines.push(t('context'))
+    lines.push(clampText(`${payload.prefix || ''}${t('selectionMarker')}${payload.suffix || ''}`, MAX_PROMPT_TEXT))
     lines.push('')
   }
 
-  lines.push('框选文本：')
+  lines.push(t('selectionLabel'))
   lines.push(clampText(payload.text, MAX_PROMPT_TEXT))
 
   if (payload.note?.trim()) {
-    lines.push('', '我的笔记：', payload.note.trim())
+    lines.push('', t('noteLabel'), payload.note.trim())
   }
 
-  lines.push('', '请给出：1. 这段话的核心意思；2. 关键概念或隐含前提；3. 我可以继续追问的 3 个问题。')
+  lines.push('', t('questions'))
   return lines.join('\n')
 }
 
@@ -879,7 +992,7 @@ function sendToAI(state, prompt) {
       text: prompt,
     }
   }))
-  setStatus(state, '已发送到 AI 助手')
+  setStatus(state, 'sent')
 }
 
 function openPluginPanel(panelId) {
@@ -892,23 +1005,25 @@ function updateStatusItem(state) {
   const entry = ensureDocEntry(state)
   if (!state.statusHandle) return
   if (!entry) {
-    state.statusHandle.update('记事本: —')
+    state.statusHandle.update(t('panel') + ' · —')
     return
   }
 
   const hasArticleNote = entry.articleNote.trim().length > 0
-  const noteText = hasArticleNote ? '有全文笔记' : '无全文笔记'
-  state.statusHandle.update(`记事本: ${entry.highlights.length} 高亮 · ${noteText}`)
+  const noteText = hasArticleNote ? t('hasNote') : t('noNote')
+  const count = entry.highlights.length
+  const highlights = language() === 'zh' ? `${count} 高亮` : `${count} ${count === 1 ? 'highlight' : 'highlights'}`
+  state.statusHandle.update(`${t('panel')} · ${highlights} · ${noteText}`)
 }
 
-function setStatus(state, text) {
-  state.statusText = text
+function setStatus(state, key) {
+  state.statusKey = key
   const statusEl = state.panelEl?.querySelector('.an-status')
-  if (statusEl) statusEl.textContent = text
+  if (statusEl) statusEl.textContent = t(key)
 
   if (state.statusTimer) window.clearTimeout(state.statusTimer)
   state.statusTimer = window.setTimeout(() => {
-    state.statusText = ''
+    state.statusKey = ''
     const nextStatusEl = state.panelEl?.querySelector('.an-status')
     if (nextStatusEl) nextStatusEl.textContent = ''
   }, 2600)
@@ -929,7 +1044,7 @@ function clampText(text, maxLength) {
 
 function formatDate(value) {
   if (!value) return ''
-  return new Date(value).toLocaleString('zh-CN', {
+  return new Date(value).toLocaleString(language(), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',

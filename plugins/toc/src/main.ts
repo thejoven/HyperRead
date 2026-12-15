@@ -1,7 +1,8 @@
 // Table of Contents for HyperRead
 interface PluginAPI {
   on(event: string, handler: (data?: any) => void): void
-  registerSidebarPanel(panel: { id: string; title: string; icon?: string; render: (container: HTMLElement) => (() => void) | void }): { remove(): void }
+  off(event: string, handler: (data?: any) => void): void
+  registerSidebarPanel(panel: { id: string; title: string; titleLocales?: Record<string, string>; icon?: string; render: (container: HTMLElement) => (() => void) | void }): { remove(): void }
   getActiveDocument(): { content: string; fileName: string } | null
   log(...args: unknown[]): void
 }
@@ -28,23 +29,26 @@ export default {
     api.registerSidebarPanel({
       id: 'toc',
       title: '目录',
+      titleLocales: { en: 'Table of Contents' },
       icon: '📑',
       render(container) {
+        const zh = container.lang.startsWith('zh')
         container.style.overflow = 'auto'
         container.style.padding = '0'
 
+        const empty = `<div class="toc-empty">${zh ? '打开文档后显示目录' : 'Open a document to see its headings.'}</div>`
         function renderToc() {
           container.innerHTML = ''
           const doc = api.getActiveDocument()
 
           if (!doc) {
-            container.innerHTML = '<div class="toc-empty">打开文档后显示目录</div>'
+            container.innerHTML = empty
             return
           }
 
           const entries = parseHeadings(doc.content)
           if (entries.length === 0) {
-            container.innerHTML = '<div class="toc-empty">未找到标题</div>'
+            container.innerHTML = `<div class="toc-empty">${zh ? '未找到标题' : 'No headings found'}</div>`
             return
           }
 
@@ -81,10 +85,13 @@ export default {
         }
 
         renderToc()
-        api.on('document:open', () => renderToc())
-        api.on('document:close', () => { container.innerHTML = '<div class="toc-empty">打开文档后显示目录</div>' })
-
-        return () => {}
+        const onClose = () => { container.innerHTML = empty }
+        api.on('document:open', renderToc)
+        api.on('document:close', onClose)
+        return () => {
+          api.off('document:open', renderToc)
+          api.off('document:close', onClose)
+        }
       }
     })
 

@@ -5,6 +5,12 @@
   "apiVersion": 1,
   "author": "HyperRead",
   "description": "在状态栏显示文档详细统计：段落数、句子数、中英文字数，点击查看详情",
+  "locales": {
+    "en": {
+      "name": "Document Statistics",
+      "description": "View paragraph, sentence, Chinese character, and English word counts in the status bar. Click for details."
+    }
+  },
   "main": "main.js",
   "permissions": ["ui:statusBar", "events:document"]
 }

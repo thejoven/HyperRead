@@ -20,11 +20,12 @@ npm run start               # build + electron (production)
 npm run dist                # macOS DMG (arm64)
 npm run dist-all            # mac + win + linux
 
-# Lint
+# Verification
 npm run lint
+npm test
+npm run test:reader         # Electron smoke test against dist/ after npm run build
+npm run benchmark
 ```
-
-No test suite is configured.
 
 ## Architecture Overview
 
@@ -34,8 +35,8 @@ HyperRead is an Electron 38 + React 19 + Vite 7 + TypeScript desktop document re
 
 ```
 electron/main.js          ← Node.js / Electron main process (CommonJS)
+electron/document-files.js ← Document reads and directory scans
 electron/preload.js       ← contextBridge: exposes window.electronAPI
-electron/enhanced-drag-drop.js  ← drag-and-drop IPC logic
 src/                      ← React renderer (Vite, ESM, TypeScript)
 ```
 
@@ -64,16 +65,18 @@ There is no router. `electron-app.tsx` renders one of three modes based on state
 2. **Directory mode** — `FileList` sidebar + `DocumentContent`
 3. **Single file mode** — `DocumentContent` only
 
-`DocumentContent` (`src/components/viewers/DocumentContent.tsx`) dispatches on `fileData.fileType` to lazy-load `PdfViewerSimple`, `EpubViewer`, or `MarkdownContentWrapper` (the default for `.md`/`.txt`).
+`DocumentContent` (`src/components/viewers/DocumentContent.tsx`) dispatches on `fileData.fileType` to lazy-load `PdfViewerSimple`, `EpubViewer`, `HtmlViewer`, or `MarkdownContentWrapper` (the default for `.md`/`.txt`).
 
 ### Markdown Rendering Pipeline
 
 ```
-MarkdownContentWrapper → DocumentViewer → MarkdownContent
+MarkdownContentWrapper → MarkdownContent
                        ↘ TocMinimap (floating right-side minimap)
 ```
 
-`MarkdownContent` uses `react-markdown` + `remark-gfm` + `rehype-highlight` + `rehype-raw`. Mermaid diagrams are handled by `MermaidDiagram.tsx` (lazy, keyed by content hash). Local images resolve through `LocalImage.tsx` which calls `window.electronAPI.readImage`.
+`MarkdownContent` uses `react-markdown` + `remark-gfm` + `rehype-highlight` + `rehype-raw`. Local images resolve through `LocalImage.tsx` which calls `window.electronAPI.readImage`.
+
+Mermaid and MMD blocks load `MermaidDiagram.tsx` on demand. Vite bundles both renderers from devDependencies so Electron packages the compiled code once. Production builds store ELK in `dist/assets/elk.js.gz`. The loader in `src/lib/mermaid-layout.ts` shares the local import across diagrams and skips it for sequence, XY, pie and Gantt charts. Standard Mermaid handles unsupported diagrams and layout load failures. Run `npm run build` and `npm run test:reader` after updating either renderer or ELK.
 
 ### Theme System
 
@@ -113,5 +116,4 @@ Plugin data is persisted to `~/.hyperread/plugin-data/{id}/` via IPC. See `../pl
 - `electron/main.js` and `electron/preload.js` are **CommonJS** (`require`/`module.exports`). Do not use ESM syntax there.
 - The renderer cannot access Node.js APIs directly — always go through `window.electronAPI`.
 - shadcn/ui components available: `button`, `card`, `input`, `scroll-area`, `sonner`. There is **no Switch component** in `src/components/ui/`.
-- Pre-existing TypeScript errors exist in `EpubViewer.tsx`, `PdfViewer.tsx`, and `src/lib/i18n/locales/` — these are unrelated to plugin system or theme work and should not be treated as regressions.
-- Vite dev server runs on port 3000; Electron loads from `http://localhost:3000` in dev and from `dist/index.html` in production.
+- The Vite dev server runs on port 3000. Electron loads `dist/index.html` in both development and production.

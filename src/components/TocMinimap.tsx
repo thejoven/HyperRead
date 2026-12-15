@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { ListTree, X } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import {
   getContentHeadings,
@@ -16,11 +17,12 @@ interface TocMinimapProps {
 }
 
 function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps) {
+  const { toc } = useTranslation().translations.viewers
   const [activeId, setActiveId] = useState(headings[0]?.id ?? '')
   const [isOpen, setIsOpen] = useState(false)
   const panelId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
-  const navRef = useRef<HTMLElement>(null)
+  const activeLinkRef = useRef<HTMLButtonElement>(null)
   const domHeadingsCacheRef = useRef<{ source: Heading[]; elements: HTMLElement[] } | null>(null)
 
   const headingIndexById = useMemo(() => {
@@ -69,11 +71,7 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
   useEffect(() => {
     setActiveId(headings[0]?.id ?? '')
     setIsOpen(false)
-    const frame = window.requestAnimationFrame(updateActiveHeading)
-    return () => window.cancelAnimationFrame(frame)
-  }, [headings, updateActiveHeading])
-
-  useEffect(() => {
+    domHeadingsCacheRef.current = null
     const scrollContainer = scrollContainerRef.current
     if (!scrollContainer || headings.length === 0) return
 
@@ -86,6 +84,7 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
       })
     }
 
+    handleScroll()
     const resizeObserver = new ResizeObserver(handleScroll)
     scrollContainer.addEventListener('scroll', handleScroll, { passive: true })
     resizeObserver.observe(scrollContainer)
@@ -95,14 +94,10 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
       resizeObserver.disconnect()
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [headings.length, scrollContainerRef, updateActiveHeading])
+  }, [headings, scrollContainerRef, updateActiveHeading])
 
   useEffect(() => {
-    if (!isOpen || !activeId || !navRef.current) return
-
-    const activeLink = Array.from(navRef.current.querySelectorAll<HTMLElement>('[data-heading-id]'))
-      .find((item) => item.dataset.headingId === activeId)
-    activeLink?.scrollIntoView({ block: 'nearest' })
+    if (isOpen) activeLinkRef.current?.scrollIntoView({ block: 'nearest' })
   }, [activeId, isOpen])
 
   useEffect(() => {
@@ -134,6 +129,7 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
   }
 
   const activeIndex = headingIndexById.get(activeId) ?? 0
+  const toggleLabel = isOpen ? toc.collapse : toc.expand
 
   return (
     <div
@@ -151,7 +147,7 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
             'rounded-lg border border-border/50 bg-background/95 shadow-2xl shadow-black/15 backdrop-blur-xl',
             'ring-1 ring-white/40 dark:bg-background/90 dark:shadow-black/35 dark:ring-white/5'
           )}
-          aria-label="文档目录"
+          aria-label={toc.label}
         >
           <div className="flex h-10 flex-shrink-0 items-center gap-2 border-b border-border/20 px-2.5">
             <div className="flex size-7 flex-shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -159,7 +155,7 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-medium text-foreground">目录</span>
+                <span className="text-xs font-medium text-foreground">{toc.title}</span>
                 <span className="rounded bg-muted/80 px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
                   {activeIndex + 1}/{headings.length}
                 </span>
@@ -169,14 +165,14 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
               type="button"
               onClick={() => setIsOpen(false)}
               className="flex size-7 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              title="关闭目录"
-              aria-label="关闭目录"
+              title={toc.close}
+              aria-label={toc.close}
             >
               <X className="size-[15px]" strokeWidth={1.8} />
             </button>
           </div>
 
-          <nav ref={navRef} className="min-h-0 flex-1 overflow-y-auto p-1.5">
+          <nav className="min-h-0 flex-1 overflow-y-auto p-1.5">
             <ol className="space-y-px">
               {headings.map((heading, index) => {
                 const isActive = heading.id === activeId
@@ -186,10 +182,10 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
                   <li key={`${heading.id}-${index}`}>
                     <button
                       type="button"
+                      ref={isActive ? activeLinkRef : undefined}
                       data-heading-id={heading.id}
                       onClick={() => {
-                        const targetIndex = headingIndexById.get(heading.id) ?? index
-                        scrollToHeadingByIndex(targetIndex, scrollContainerRef.current, setActiveId)
+                        scrollToHeadingByIndex(index, scrollContainerRef.current, setActiveId)
                         if (window.innerWidth < 768) {
                           setIsOpen(false)
                         }
@@ -233,8 +229,8 @@ function TocMinimap({ headings, scrollContainerRef, className }: TocMinimapProps
         )}
         aria-expanded={isOpen}
         aria-controls={panelId}
-        title={isOpen ? '收起目录' : '展开目录'}
-        aria-label={isOpen ? '收起目录' : '展开目录'}
+        title={toggleLabel}
+        aria-label={toggleLabel}
       >
         <ListTree className="size-[18px]" strokeWidth={1.8} />
       </button>

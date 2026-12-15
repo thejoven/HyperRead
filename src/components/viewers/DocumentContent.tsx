@@ -1,27 +1,24 @@
 'use client'
 
 import React, { Suspense } from 'react'
-import MarkdownContentWrapper from '@/components/MarkdownContentWrapper'
+import { useT } from '@/lib/i18n'
+import type { SearchOptions } from '@/lib/search/search-engine'
 import SearchPanel from '@/components/SearchPanel'
 import type { FileData } from '@/types/file'
 import type { ContentWidth } from '@/hooks/use-settings'
 
+const MarkdownContentWrapper = React.lazy(() => import('@/components/MarkdownContentWrapper'))
 const PdfViewerSimple = React.lazy(() => import('@/components/PdfViewerSimple'))
 const EpubViewer = React.lazy(() => import('@/components/EpubViewer'))
 const HtmlViewer = React.lazy(() => import('@/components/HtmlViewer'))
 
 function LoadingFallback() {
+  const t = useT()
   return (
-    <div className="flex items-center justify-center h-full">
+    <div role="status" aria-label={t('file.operations.loading')} className="flex items-center justify-center h-full">
       <div className="animate-spin rounded-full size-8 border-b-2 border-primary" />
     </div>
   )
-}
-
-export interface SearchOptions {
-  caseSensitive: boolean
-  useRegex: boolean
-  wholeWord: boolean
 }
 
 interface DocumentContentProps {
@@ -35,11 +32,18 @@ interface DocumentContentProps {
   onCloseSearch: () => void
   onSearchChange: (query: string, options: SearchOptions) => void
   onFileNavigation: (targetPath: string, currentPath?: string) => void
-  onNavigateToLine: (lineNumber: number) => void
   className?: string
 }
 
-export default function DocumentContent({
+export default function DocumentContent(props: DocumentContentProps) {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <Viewer {...props} />
+    </Suspense>
+  )
+}
+
+function Viewer({
   fileData,
   fontSize,
   contentWidth,
@@ -50,53 +54,47 @@ export default function DocumentContent({
   onCloseSearch,
   onSearchChange,
   onFileNavigation,
-  onNavigateToLine,
   className = ''
 }: DocumentContentProps) {
   // PDF Viewer
   if (fileData.fileType === 'pdf') {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        <PdfViewerSimple
-          data={fileData.content}
-          fileName={fileData.fileName}
-          className={`h-full ${className}`}
-        />
-      </Suspense>
+      <PdfViewerSimple
+        data={fileData.content}
+        fileName={fileData.fileName}
+        className={`h-full ${className}`}
+      />
     )
   }
 
   // EPUB Viewer
   if (fileData.fileType === 'epub') {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        <EpubViewer
-          data={fileData.content}
-          fileName={fileData.fileName}
-          filePath={fileData.filePath}
-          className={`h-full ${className}`}
-          fontSize={fontSize}
-          contentWidth={contentWidth}
-        />
-      </Suspense>
+      <EpubViewer
+        data={fileData.content}
+        fileName={fileData.fileName}
+        filePath={fileData.filePath}
+        className={`h-full ${className}`}
+        fontSize={fontSize}
+        contentWidth={contentWidth}
+      />
     )
   }
 
   // HTML Viewer
   if (fileData.fileType === 'html') {
     return (
-      <Suspense fallback={<LoadingFallback />}>
-        <HtmlViewer
-          content={fileData.content}
-          fileName={fileData.fileName}
-          filePath={fileData.filePath}
-          className={`h-full ${className}`}
-        />
-      </Suspense>
+      <HtmlViewer
+        content={fileData.content}
+        fileName={fileData.fileName}
+        filePath={fileData.filePath}
+        className={`h-full ${className}`}
+      />
     )
   }
 
   // Markdown Viewer (default)
+  const highlight = showSearch && searchQuery.trim()
   return (
     <div className={`h-full ${className}`}>
       {/* Search Panel - positioned above content */}
@@ -104,10 +102,8 @@ export default function DocumentContent({
         <div className="absolute top-0 left-0 right-0 z-50 p-4">
           <div className={`${maxWidthClass} mx-auto`}>
             <SearchPanel
-              isOpen={showSearch}
               onClose={onCloseSearch}
               content={fileData.content}
-              onNavigateToLine={onNavigateToLine}
               onSearchQueryChange={onSearchChange}
             />
           </div>
@@ -115,12 +111,10 @@ export default function DocumentContent({
       )}
       <MarkdownContentWrapper
         fileData={fileData}
-        content={fileData.content}
-        filePath={fileData.filePath}
         fontSize={fontSize}
         onFileNavigation={onFileNavigation}
-        searchQuery={showSearch && searchQuery.trim() ? searchQuery : undefined}
-        searchOptions={showSearch && searchQuery.trim() ? searchOptions : undefined}
+        searchQuery={highlight ? searchQuery : undefined}
+        searchOptions={highlight ? searchOptions : undefined}
         className={`${maxWidthClass} mx-auto px-4 py-6`}
       />
     </div>

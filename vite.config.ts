@@ -1,29 +1,37 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
-import { copyFileSync, existsSync } from 'fs'
+import { readFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 
 export default defineConfig({
   plugins: [
     react(),
-    // Plugin to copy logo from logo directory to dist root
     {
-      name: 'copy-logo',
-      writeBundle() {
-        const logoSource = path.resolve(__dirname, 'logo/logo.png')
-        const distLogo = path.resolve(__dirname, 'dist/logo.png')
+      name: 'mermaid-elk-layout',
+      apply: 'build',
+      enforce: 'pre',
+      async load(id) {
+        if (!id.endsWith('/elkjs/lib/elk.bundled.js')) return
 
-        if (existsSync(logoSource)) {
-          try {
-            copyFileSync(logoSource, distLogo)
-            console.log('Logo copied from logo directory to dist root')
-          } catch (error) {
-            console.warn('Failed to copy logo:', error)
-          }
-        }
-      }
-    }
+        // ELK ships as one self-contained UMD file. Keep its CommonJS exports
+        // local to the module, including when loaded from an offline file:// app.
+        const source = await readFile(id, 'utf8')
+        const module = `const module = { exports: {} }, exports = module.exports;\n${source}\nexport default module.exports;`
+        const ref = this.emitFile({
+          type: 'asset',
+          fileName: 'assets/elk.js.gz',
+          source: gzipSync(module, { level: 9 }),
+        })
+        return `
+          import { setLayoutAsset, ELK } from '/src/lib/mermaid-layout.ts'
+          setLayoutAsset(import.meta.ROLLUP_FILE_URL_${ref})
+          export { ELK as default }
+        `
+      },
+    },
   ],
+  publicDir: 'logo',
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -33,6 +41,8 @@ export default defineConfig({
   build: {
     target: 'chrome130',
     cssCodeSplit: true,
+    // Renderer dependencies are bundled by Vite and need no second copy in app.asar.
+    license: { fileName: 'THIRD-PARTY-NOTICES.md' },
     outDir: 'dist',
     assetsDir: 'assets',
     sourcemap: false,
@@ -47,9 +57,8 @@ export default defineConfig({
       external: ['electron'],
       output: {
         manualChunks: {
-          // 让 Mermaid、EPUB 保留在各自的懒加载路径中，避免入口预加载大型库。
+          // Keep viewer dependencies in their lazy chunks, including Markdown.
           'react-vendor': ['react', 'react-dom'],
-          'markdown': ['react-markdown', 'remark-gfm', 'rehype-highlight', 'rehype-raw'],
         },
         compact: true,
         // Electron loads the renderer through file://. Stable asset names keep

@@ -34,19 +34,24 @@ export function createHeadingSlug(text: string): string {
 }
 
 export function createHeadingIdFactory() {
-  const usedIds = new Set<string>()
+  // Generated IDs also reserve their own suffix range (e.g. "intro-1-1").
+  const nextSuffix = new Map<string, number>()
 
   return (text: string): string => {
     const baseId = createHeadingSlug(text)
-    let uniqueId = baseId
-    let counter = 1
-
-    while (usedIds.has(uniqueId)) {
-      uniqueId = `${baseId}-${counter}`
-      counter++
+    let suffix = nextSuffix.get(baseId)
+    if (suffix === undefined) {
+      nextSuffix.set(baseId, 1)
+      return baseId
     }
 
-    usedIds.add(uniqueId)
+    let uniqueId: string
+    do {
+      uniqueId = `${baseId}-${suffix++}`
+    } while (nextSuffix.has(uniqueId))
+
+    nextSuffix.set(baseId, suffix)
+    nextSuffix.set(uniqueId, 1)
     return uniqueId
   }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { useEditorCopy } from "../lib/locale";
 import {
     type ReactElement,
     useCallback,
@@ -46,6 +47,7 @@ export function Editor({
     onRequestOpenUrl: () => void;
     saveRef: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
+    const copy = useEditorCopy();
     const renderData = useRenderData();
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
@@ -317,7 +319,6 @@ export function Editor({
         if (meta.kind === "electron") {
             window.domdElectron?.setDirty(false);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [meta]);
     useEffect(() => {
         if (meta.kind !== "electron") return;
@@ -412,32 +413,32 @@ export function Editor({
         {
             id: "history",
             buttons: [
-                { id: "undo", icon: <Undo2 {...iconProps} />, title: "撤销", action: runUndo },
-                { id: "redo", icon: <Redo2 {...iconProps} />, title: "重做", action: runRedo },
+                { id: "undo", icon: <Undo2 {...iconProps} />, title: copy.undo, action: runUndo },
+                { id: "redo", icon: <Redo2 {...iconProps} />, title: copy.redo, action: runRedo },
             ],
         },
         {
             id: "heading",
             buttons: [
-                { id: "h1", icon: <Heading1 {...iconProps} />, title: "一级标题", action: () => setHeading(1) },
-                { id: "h2", icon: <Heading2 {...iconProps} />, title: "二级标题", action: () => setHeading(2) },
+                { id: "h1", icon: <Heading1 {...iconProps} />, title: copy.h1, action: () => setHeading(1) },
+                { id: "h2", icon: <Heading2 {...iconProps} />, title: copy.h2, action: () => setHeading(2) },
             ],
         },
         {
             id: "format",
             buttons: [
-                { id: "bold", icon: <Bold {...iconProps} />, title: "加粗", action: () => insertMarkdown("**加粗文字**") },
-                { id: "italic", icon: <Italic {...iconProps} />, title: "斜体", action: () => insertMarkdown("*斜体文字*") },
-                { id: "list", icon: <List {...iconProps} />, title: "无序列表", action: () => insertMarkdown("\n- 列表项") },
-                { id: "quote", icon: <Quote {...iconProps} />, title: "引用块", action: () => insertMarkdown("\n> 引用内容") },
+                { id: "bold", icon: <Bold {...iconProps} />, title: copy.bold, action: () => insertMarkdown(`**${copy.boldText}**`) },
+                { id: "italic", icon: <Italic {...iconProps} />, title: copy.italic, action: () => insertMarkdown(`*${copy.italicText}*`) },
+                { id: "list", icon: <List {...iconProps} />, title: copy.list, action: () => insertMarkdown(`\n- ${copy.item}`) },
+                { id: "quote", icon: <Quote {...iconProps} />, title: copy.quote, action: () => insertMarkdown(`\n> ${copy.quoted}`) },
             ],
         },
         {
             id: "insert",
             buttons: [
-                { id: "code", icon: <Code {...iconProps} />, title: "代码块", action: insertCodeBlock },
-                { id: "table", icon: <Table {...iconProps} />, title: "表格", action: insertTable },
-                { id: "link", icon: <Link {...iconProps} />, title: "链接", action: () => insertMarkdown("[链接文字](https://example.com)") },
+                { id: "code", icon: <Code {...iconProps} />, title: copy.code, action: insertCodeBlock },
+                { id: "table", icon: <Table {...iconProps} />, title: copy.table, action: insertTable },
+                { id: "link", icon: <Link {...iconProps} />, title: copy.link, action: () => insertMarkdown(`[${copy.linkText}](https://example.com)`) },
             ],
         },
     ];
@@ -453,7 +454,7 @@ export function Editor({
                             </div>
                             <div className="min-w-0">
                                 <div className="text-sm font-semibold leading-4 text-base-content">
-                                    编辑器
+                                    {copy.editor}
                                 </div>
                                 <div className="max-w-[16rem] truncate text-[11px] leading-4 text-base-content/50">
                                     {meta.name}
@@ -471,6 +472,7 @@ export function Editor({
                                             <button type="button"
                                                 key={button.id}
                                                 title={button.title}
+                                                aria-label={button.title}
                                                 onMouseDown={(event) => event.preventDefault()}
                                                 onClick={button.action}
                                                 className={toolbarButtonClass}
@@ -487,21 +489,21 @@ export function Editor({
                                         onClick={onRequestOpenUrl}
                                         className="h-7 rounded-md px-2 text-[11px] font-medium text-base-content/65 transition-colors hover:bg-base-200 hover:text-base-content"
                                     >
-                                        打开链接
+                                        {copy.openUrl}
                                     </button>
                                 ) : null}
                                 <button type="button"
                                     onClick={() => setShowHelp(true)}
                                     className="h-7 rounded-md px-2 text-[11px] font-medium text-base-content/65 transition-colors hover:bg-base-200 hover:text-base-content"
                                 >
-                                    帮助
+                                    {copy.help}
                                 </button>
                                 <button type="button"
                                     onClick={() => doSave(renderData)}
                                     disabled={saving}
                                     className="h-7 rounded-md bg-primary px-3 text-[11px] font-semibold text-primary-content transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
-                                    {saving ? "保存中" : saved ? "已保存" : "保存"}
+                                    {saving ? copy.saving : saved ? copy.saved : copy.save}
                                 </button>
                             </div>
                         </div>
@@ -540,51 +542,51 @@ export function Editor({
                                 id="domd-help-title"
                                 className="text-base font-semibold text-base-content"
                             >
-                                MD 编辑帮助
+                                {copy.helpTitle}
                             </h2>
                             <button type="button"
                                 onClick={() => setShowHelp(false)}
                                 className="btn btn-xs btn-ghost"
                             >
-                                关闭
+                                {copy.close}
                             </button>
                         </div>
                         <div className="space-y-4 px-5 py-4 text-sm leading-6 text-base-content/80">
                             <div>
                                 <p className="font-medium text-base-content">
-                                    常用操作
+                                    {copy.basics}
                                 </p>
                                 <ul className="mt-2 list-disc space-y-1 pl-5">
-                                    <li>顶部按钮可插入标题、加粗、斜体、列表、引用、代码块、表格和链接。</li>
-                                    <li>直接在正文中输入 Markdown，DOMD 会即时渲染结构。</li>
+                                    <li>{copy.toolbar}</li>
+                                    <li>{copy.live}</li>
                                     <li>
-                                        保存可点击 Save，也可以使用{" "}
+                                        {copy.shortcut}{" "}
                                         <kbd className="kbd kbd-sm">Cmd</kbd>
                                         /<kbd className="kbd kbd-sm">Ctrl</kbd>
-                                        +<kbd className="kbd kbd-sm">S</kbd>。
+                                        +<kbd className="kbd kbd-sm">S</kbd>{copy.end}
                                     </li>
-                                    <li>保存成功后，HyperRead 会刷新当前预览和标签缓存。</li>
+                                    <li>{copy.preview}</li>
                                 </ul>
                             </div>
                             <div>
                                 <p className="font-medium text-base-content">
-                                    Markdown 示例
+                                    {copy.example}
                                 </p>
                                 <pre className="mt-2 overflow-x-auto rounded-md bg-base-200 p-3 text-xs leading-5 text-base-content/80">
-{`# 一级标题
-## 二级标题
-**加粗文字** 和 *斜体文字*
-- 列表项
-> 引用内容
-[链接文字](https://example.com)
+{`# ${copy.h1}
+## ${copy.h2}
+**${copy.boldText}** *${copy.italicText}*
+- ${copy.item}
+> ${copy.quoted}
+[${copy.linkText}](https://example.com)
 
 \`\`\`js
 console.log("hello");
 \`\`\`
 
-| 列 | 值 |
+| ${copy.column} | ${copy.value} |
 | --- | --- |
-| 名称 | DOMD |`}
+| ${copy.name} | DOMD |`}
                                 </pre>
                             </div>
                         </div>

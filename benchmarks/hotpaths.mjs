@@ -157,6 +157,12 @@ const document = makeDocument()
 assert.deepEqual(extractHeadings(document), baselineExtractHeadings(document))
 report('extractHeadings', measure(() => baselineExtractHeadings(document)), measure(() => extractHeadings(document)))
 
+const repeated = '## Repeat\n'.repeat(2000)
+assert.deepEqual(extractHeadings(repeated), baselineExtractHeadings(repeated))
+report('extractHeadings (2000 identical headings)',
+  measure(() => baselineExtractHeadings(repeated), 9),
+  measure(() => extractHeadings(repeated), 9))
+
 const searchOptions = { caseSensitive: false, useRegex: false, wholeWord: false }
 const baselineResult = baselineSearchInContent(document, 'needle', searchOptions)
 const currentResult = searchInContent(document, 'needle', searchOptions)

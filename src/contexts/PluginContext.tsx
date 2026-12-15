@@ -2,6 +2,7 @@
 
 import React, { createContext, use, useEffect, useRef, useState, useCallback } from 'react'
 import { PluginManager } from '@/lib/plugins/manager'
+import { useTranslation } from '@/lib/i18n'
 import type { PluginRecord, RegisteredStatusBarItem, RegisteredToolbarButton, RegisteredSidebarPanel, RegisteredSettingsPanel, RegisteredViewType, RegisteredCommand, RegisteredDocumentAction } from '@/lib/plugins/types'
 import type { FileData } from '@/types/file'
 
@@ -53,6 +54,7 @@ interface PluginProviderProps {
 }
 
 export function PluginProvider({ children, getActiveDocument }: PluginProviderProps) {
+  const { currentLanguage } = useTranslation()
   const [, forceUpdate] = useState(0)
   const managerRef = useRef<PluginManager | null>(null)
 
@@ -75,16 +77,30 @@ export function PluginProvider({ children, getActiveDocument }: PluginProviderPr
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const manager = managerRef.current
+  useEffect(() => {
+    managerRef.current?.emitEvent('language:change', currentLanguage)
+  }, [currentLanguage])
+
+  const withTooltip = <T extends RegisteredStatusBarItem | RegisteredToolbarButton>(item: T) => {
+    const tooltip = item.tooltipLocales?.[currentLanguage]
+    return tooltip ? { ...item, tooltip } : item
+  }
 
   const value: PluginContextValue = {
     manager,
     plugins: manager?.getInstalledPlugins() ?? [],
-    statusBarItems: manager?.getStatusBarItems() ?? [],
-    toolbarButtons: manager?.getToolbarButtons() ?? [],
-    documentActions: manager?.getDocumentActions() ?? [],
+    statusBarItems: manager?.getStatusBarItems().map(withTooltip) ?? [],
+    toolbarButtons: manager?.getToolbarButtons().map(withTooltip) ?? [],
+    documentActions: manager?.getDocumentActions().map(action => {
+      const title = action.titleLocales?.[currentLanguage]
+      return title ? { ...action, title } : action
+    }) ?? [],
     sidebarPanels: manager?.getSidebarPanels() ?? [],
     settingsPanels: manager?.getSettingsPanels() ?? [],
-    commands: manager?.getCommands() ?? [],
+    commands: manager?.getCommands().map(command => {
+      const name = command.nameLocales?.[currentLanguage]
+      return name ? { ...command, name } : command
+    }) ?? [],
     getViewType: (ext) => manager?.getViewType(ext),
     enablePlugin: async (id) => { await manager?.enablePlugin(id) },
     disablePlugin: async (id) => { await manager?.disablePlugin(id) },

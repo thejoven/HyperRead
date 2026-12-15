@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import { useMemo } from 'react'
+import { useT } from '@/lib/i18n'
 
 interface PdfViewerSimpleProps {
   data: string  // PDF file path (in Electron)
@@ -36,17 +37,14 @@ function createPdfUrl(data: string) {
 }
 
 export default function PdfViewerSimple({ data, fileName, className }: PdfViewerSimpleProps) {
-  const [pdfUrl, setPdfUrl] = useState<string>('')
-
-  useEffect(() => {
-    setPdfUrl(createPdfUrl(data))
-  }, [data])
+  const t = useT()
+  const pdfUrl = useMemo(() => createPdfUrl(data), [data])
 
   if (!pdfUrl) {
     return (
       <div className={`flex items-center justify-center h-full ${className}`}>
         <div className="text-center p-8">
-          <div className="text-muted-foreground text-sm">加载 PDF…</div>
+          <div className="text-muted-foreground text-sm">{t('viewers.pdfLoading')}</div>
         </div>
       </div>
     )

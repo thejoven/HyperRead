@@ -1,10 +1,14 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
+import { useTranslation } from '@/lib/i18n'
+import type { ReadImageResult } from '@/types/electron'
 import ImageViewer from './ImageViewer'
 import { useLinkContext } from './LinkContext'
+
+type ImageError = 'unavailable' | 'displayFailed' | Pick<ReadImageResult, 'code' | 'path' | 'extension'>
 
 interface LocalImageProps {
   src: string
@@ -23,22 +27,16 @@ export default function LocalImage({
   markdownFilePath,
   disablePreview = false
 }: LocalImageProps) {
+  const { translations, t } = useTranslation()
+  const { image } = translations.viewers
   const isInsideLink = useLinkContext()
   const shouldDisablePreview = disablePreview || isInsideLink
   const [imageData, setImageData] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ImageError | null>(null)
   const [retryCount, setRetryCount] = useState(0)
   const maxRetries = 2
-  const isMountedRef = useRef(true)
   const isRemoteImage = src.startsWith('http://') || src.startsWith('https://') || src.startsWith('//')
-
-  // Cleanup function to prevent memory leaks
-  useEffect(() => {
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
 
   // Load image data
   useEffect(() => {
@@ -48,7 +46,7 @@ export default function LocalImage({
 
     if (!src || !electronAPI?.readImage) {
       setLoading(false)
-      setError('Image source not available or not in Electron environment')
+      setError('unavailable')
       return
     }
 
@@ -67,8 +65,7 @@ export default function LocalImage({
 
         const result = await electronAPI.readImage(src, markdownFilePath)
 
-        // Check if component is still mounted
-        if (!isMountedRef.current || cancelled) return
+        if (cancelled) return
 
         if (result.success && result.dataUrl) {
           console.log('LocalImage: Image loaded successfully:', {
@@ -82,7 +79,7 @@ export default function LocalImage({
           console.error('LocalImage: Failed to load image:', result.error)
 
           // Try retry logic for certain errors
-          if (attempt < maxRetries && result.error?.includes('not exist')) {
+          if (attempt < maxRetries && result.code === 'notFound') {
             console.log(`LocalImage: Retrying image load (${attempt + 1}/${maxRetries})`)
             retryTimeout = setTimeout(() => {
               retryTimeout = null
@@ -91,15 +88,13 @@ export default function LocalImage({
             return
           }
 
-          setError(result.error || 'Unknown error occurred')
+          setError(result)
           setImageData(null)
         }
       } catch (err) {
         console.error('LocalImage: Exception during image loading:', err)
 
-        if (!isMountedRef.current || cancelled) return
-
-        const errorMessage = err instanceof Error ? err.message : 'Failed to load image'
+        if (cancelled) return
 
         // Retry on network/IPC errors
         if (attempt < maxRetries) {
@@ -111,10 +106,10 @@ export default function LocalImage({
           return
         }
 
-        setError(errorMessage)
+        setError('unavailable')
         setImageData(null)
       } finally {
-        if (isMountedRef.current) {
+        if (!cancelled && retryTimeout === null) {
           setLoading(false)
         }
       }
@@ -177,7 +172,7 @@ export default function LocalImage({
           <div className="flex flex-col items-center gap-3">
             <div className="animate-spin rounded-full size-8 border-b-2 border-primary"></div>
             <div className="text-sm text-muted-foreground">
-              Loading image…
+              {image.loading}
             </div>
             <div className="text-xs text-muted-foreground/70 font-mono truncate max-w-xs">
               {src}
@@ -190,27 +185,33 @@ export default function LocalImage({
 
   // Error state
   if (error || !imageData) {
+    let detail: string | undefined
+    if (typeof error === 'string') detail = image[error]
+    else if (error?.code === 'notFound') detail = t('viewers.image.notFound', { path: error.path || src })
+    else if (error?.code === 'unsupported') detail = [image.unsupported, error.extension].join(' ')
+    else detail = image.unavailable
+
     return (
       <Card className="inline-block border border-destructive/30 bg-destructive/5">
         <CardContent className="p-6 text-center">
           <div className="flex flex-col items-center gap-3">
             <AlertCircle className="size-8 text-destructive/70" />
             <div className="text-sm font-medium text-destructive">
-              Failed to load image
+              {image.failed}
             </div>
             <div className="text-xs text-muted-foreground/70 font-mono truncate max-w-xs">
               {src}
             </div>
-            {error && (
+            {detail && (
               <div className="text-xs text-destructive/70 mt-1 max-w-xs break-words">
-                {error}
+                {detail}
               </div>
             )}
             <button type="button"
               onClick={handleRetry}
               className="text-xs text-primary hover:text-primary/80 underline mt-2"
             >
-              Retry
+              {image.retry}
             </button>
           </div>
         </CardContent>
@@ -228,7 +229,7 @@ export default function LocalImage({
       style={{ maxHeight: '600px' }}
       onError={() => {
         console.error('LocalImage: Failed to display loaded image data')
-        setError('Failed to display image')
+        setError('displayFailed')
         setImageData(null)
       }}
     />

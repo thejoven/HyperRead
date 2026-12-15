@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  setLanguage: (language) => ipcRenderer.send('app:language', language),
   // 读取文件
   readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
 
@@ -117,7 +118,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     saveData: (pluginId, data) => ipcRenderer.invoke('plugin:save-data', pluginId, data),
     getSettings: (pluginId) => ipcRenderer.invoke('plugin:get-settings', pluginId),
     saveSettings: (pluginId, settings) => ipcRenderer.invoke('plugin:save-settings', pluginId, settings),
-    openZipDialog: () => ipcRenderer.invoke('plugin:open-zip-dialog'),
+    openZipDialog: (labels) => ipcRenderer.invoke('plugin:open-zip-dialog', labels),
     installZip: (zipPath) => ipcRenderer.invoke('plugin:install-zip', zipPath),
     uninstall: (pluginId) => ipcRenderer.invoke('plugin:uninstall', pluginId),
   },

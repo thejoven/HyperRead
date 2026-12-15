@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { X, AlertCircle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
+import { formatShortcutKeys } from '@/lib/shortcut-labels'
 import { ShortcutConfig } from '@/contexts/ShortcutContext'
 
 interface ShortcutRecorderProps {
@@ -13,28 +14,6 @@ interface ShortcutRecorderProps {
   onConfirm: (keys: string[]) => void
   currentShortcut?: ShortcutConfig
   conflictingShortcut?: ShortcutConfig | null
-}
-
-// 格式化按键名称
-function formatKey(key: string): string {
-  const keyMap: Record<string, string> = {
-    'Meta': 'Cmd',
-    'Control': 'Ctrl',
-    'Alt': 'Alt',
-    'Shift': 'Shift',
-    ' ': 'Space',
-    'space': 'Space',
-    'ArrowUp': '↑',
-    'ArrowDown': '↓',
-    'ArrowLeft': '←',
-    'ArrowRight': '→',
-    'Escape': 'Esc',
-    'Backspace': '⌫',
-    'Delete': '⌦',
-    'Enter': '↵',
-    'Tab': '⇥'
-  }
-  return keyMap[key] || key.toUpperCase()
 }
 
 // 标准化按键组合
@@ -149,12 +128,12 @@ export default function ShortcutRecorder({
     }
 
     if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown)
+      window.addEventListener('keydown', handleKeyDown, true)
       window.addEventListener('keyup', handleKeyUp)
     }
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('keyup', handleKeyUp)
     }
   }, [isOpen, onClose, lastPressedKey, lastPressTime])
@@ -174,18 +153,11 @@ export default function ShortcutRecorder({
     }
   }
 
+  const isDoublePress = recordedKeys.length === 2 && recordedKeys[0] === recordedKeys[1]
+  const combination = recordedKeys.join(isDoublePress ? ' ' : '+')
   const handleConfirm = () => {
     if (recordedKeys.length > 0) {
-      // 检测是否为双击（两个相同的键）
-      const isDoublePress = recordedKeys.length === 2 && recordedKeys[0] === recordedKeys[1]
-
-      if (isDoublePress) {
-        // 双击保存为一个字符串，用空格分隔
-        onConfirm([`${recordedKeys[0]} ${recordedKeys[1]}`])
-      } else {
-        // 组合键保存为一个字符串，用+分隔
-        onConfirm([recordedKeys.join('+')])
-      }
+      onConfirm([combination])
       resetRecording()
     }
   }
@@ -195,13 +167,8 @@ export default function ShortcutRecorder({
     resetRecording()
   }
 
-  // 显示按键组合
-  // 检测是否为双击（两个相同的键）
-  const isDoublePress = recordedKeys.length === 2 && recordedKeys[0] === recordedKeys[1]
   const displayKeys = recordedKeys.length > 0
-    ? (isDoublePress
-        ? recordedKeys.map(formatKey).join(' ')  // 双击用空格分隔
-        : recordedKeys.map(formatKey).join(' + '))  // 组合键用+分隔
+    ? formatShortcutKeys([combination], t)
     : t('shortcuts.pressKeys')
 
   return (
@@ -210,7 +177,12 @@ export default function ShortcutRecorder({
       className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-[60] macos-fade-in p-4"
       onClick={handleBackdropClick}
     >
-      <Card className="w-[450px] max-w-[90vw] glass-effect border border-border/30 shadow-2xl macos-scale-in overflow-hidden">
+      <Card
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('shortcuts.recording')}
+        className="w-[450px] max-w-[90vw] glass-effect border border-border/30 shadow-2xl macos-scale-in overflow-hidden"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border/20">
           <div>
@@ -223,6 +195,7 @@ export default function ShortcutRecorder({
           </div>
           <button type="button"
             onClick={handleCancel}
+            aria-label={t('ui.buttons.close')}
             className="text-muted-foreground hover:text-foreground transition-colors"
           >
             <X className="size-4" />
@@ -250,7 +223,7 @@ export default function ShortcutRecorder({
               </div>
               {recordedKeys.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {t('shortcuts.pressKeys')}
+                  {t('shortcuts.recordingHint')}
                 </p>
               )}
             </div>
@@ -266,9 +239,9 @@ export default function ShortcutRecorder({
           {/* Current Keys */}
           {currentShortcut && currentShortcut.keys.length > 0 && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground p-3 bg-muted/20 rounded-lg">
-              <span>{t('shortcuts.currentShortcut')}:</span>
+              <span>{t('shortcuts.currentShortcut')}</span>
               <span className="font-mono">
-                {currentShortcut.keys.map(formatKey).join(' + ')}
+                {formatShortcutKeys(currentShortcut.keys, t)}
               </span>
             </div>
           )}
@@ -278,7 +251,7 @@ export default function ShortcutRecorder({
             <div className="flex items-start gap-2 text-xs text-orange-600 dark:text-orange-400 p-3 bg-orange-50 dark:bg-orange-950/20 rounded-lg border border-orange-200 dark:border-orange-900/30">
               <AlertCircle className="size-4 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium">{t('shortcuts.conflictDetected')}</p>
+                <p className="font-medium">{t('shortcuts.messages.conflictDetected')}</p>
                 <p className="mt-1 text-muted-foreground">
                   {t(conflictingShortcut.description)}
                 </p>

@@ -5,12 +5,30 @@
   "apiVersion": 1,
   "author": "HyperRead",
   "description": "工具栏按钮快速调整文档阅读器字号，支持快捷键 Ctrl/Cmd +/-/0",
+  "locales": {
+    "en": {
+      "name": "Font Size Controls",
+      "description": "Adjust the reading font size with toolbar buttons or the Ctrl/Cmd +, − and 0 shortcuts."
+    }
+  },
   "main": "main.js",
   "permissions": ["ui:toolbar", "ui:commands", "ui:statusBar", "events:document"],
   "settings": [
-    { "id": "defaultSize", "type": "number", "title": "默认字号 (px)", "description": "文档默认字号", "default": 16 },
-    { "id": "step", "type": "number", "title": "调节步长 (px)", "description": "每次调整的字号变化量", "default": 2 },
-    { "id": "minSize", "type": "number", "title": "最小字号 (px)", "default": 10 },
-    { "id": "maxSize", "type": "number", "title": "最大字号 (px)", "default": 32 }
+    {
+      "id": "defaultSize", "type": "number", "title": "默认字号 (px)", "description": "文档默认字号", "default": 16,
+      "locales": { "en": { "title": "Default Font Size (px)", "description": "The font size used when opening a document." } }
+    },
+    {
+      "id": "step", "type": "number", "title": "调节步长 (px)", "description": "每次调整的字号变化量", "default": 2,
+      "locales": { "en": { "title": "Font Size Step (px)", "description": "How much the font size changes with each adjustment." } }
+    },
+    {
+      "id": "minSize", "type": "number", "title": "最小字号 (px)", "default": 10,
+      "locales": { "en": { "title": "Minimum Font Size (px)" } }
+    },
+    {
+      "id": "maxSize", "type": "number", "title": "最大字号 (px)", "default": 32,
+      "locales": { "en": { "title": "Maximum Font Size (px)" } }
+    }
   ]
 }

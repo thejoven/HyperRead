@@ -3,12 +3,12 @@
 import React, {
   createContext,
   memo,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -17,11 +17,11 @@ import rehypeRaw from 'rehype-raw'
 import LocalImage from './LocalImage'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n'
 import { createHeadingIdFactory, createHeadingSlug, scrollToHeadingById } from '@/lib/toc-utils'
 import { createSearchPattern, type SearchOptions } from '@/lib/search/search-engine'
 import { LinkProvider } from './LinkContext'
 
-const MermaidDiagram = React.lazy(() => import('./MermaidDiagram'))
 const remarkPlugins = [remarkGfm]
 const rehypePlugins = [rehypeHighlight, rehypeRaw]
 
@@ -190,19 +190,35 @@ function Blockquote({ children }: { children?: React.ReactNode }) {
   )
 }
 
+// Resolve the renderer separately from the document's Suspense boundary so
+// the chart can appear as soon as its local dependencies are ready.
+function MermaidBlock({ chart }: { chart: string }) {
+  const t = useT()
+  const [diagram, setDiagram] = useState<React.ReactElement | null>(null)
+  useEffect(() => {
+    let active = true
+    import('./MermaidDiagram').then(async ({ loadMermaidDiagram }) => {
+      if (!active) return
+      const element = await loadMermaidDiagram({ chart })
+      if (active) setDiagram(element)
+    }).catch(() => {
+      if (active) setDiagram(<pre>{chart}</pre>)
+    })
+    return () => { active = false }
+  }, [chart])
+
+  return diagram ?? <div className="flex items-center justify-center p-4 text-muted-foreground">{t('mermaid.loading')}</div>
+}
+
 function Code({ className, children, ...props }: any) {
   const { searchPattern } = useMarkdownRenderer()
   const inline = !className
   const match = /language-(\w+)/.exec(className || '')
   const language = match ? match[1] : ''
-  const codeString = String(children).replace(/\n$/, '')
 
   if (!inline && (language === 'mermaid' || language === 'mmd')) {
-    return (
-      <Suspense fallback={<div className="flex items-center justify-center p-4 text-muted-foreground">Loading diagram…</div>}>
-        <MermaidDiagram chart={codeString} />
-      </Suspense>
-    )
+    const codeString = String(children).replace(/\n$/, '')
+    return <MermaidBlock key={codeString} chart={codeString} />
   }
 
   return !inline && match ? (
@@ -242,10 +258,11 @@ function TableCell({ children }: { children?: React.ReactNode }) {
 }
 
 function Anchor({ href, children }: { href?: string; children?: React.ReactNode }) {
+  const t = useT()
   const { filePath, onFileNavigation, scrollToAnchor } = useMarkdownRenderer()
   if (!href) return <span>{children}</span>
 
-  const isExternal = href.startsWith('http') || href.startsWith('https') || href.startsWith('//')
+  const isExternal = href.startsWith('http') || href.startsWith('//')
   const isAnchor = href.startsWith('#')
 
   if (isExternal) {
@@ -293,7 +310,7 @@ function Anchor({ href, children }: { href?: string; children?: React.ReactNode 
     )
   }
 
-  const isLocalFile = !isExternal && !isAnchor && (
+  const isLocalFile = (
     href.endsWith('.md') ||
     href.endsWith('.markdown') ||
     href.endsWith('.txt') ||
@@ -320,7 +337,7 @@ function Anchor({ href, children }: { href?: string; children?: React.ReactNode 
           onFileNavigation(targetPath, filePath)
           if (anchor) setTimeout(() => scrollToAnchor(anchor), 100)
         }}
-        title={`打开文件: ${href}`}
+        title={t('viewers.openFile', { path: href })}
       >
         {children}
       </a>
@@ -328,7 +345,7 @@ function Anchor({ href, children }: { href?: string; children?: React.ReactNode 
   }
 
   return (
-    <span className="text-muted-foreground underline cursor-not-allowed" title="此链接在单文件模式下不可用">
+    <span className="text-muted-foreground underline cursor-not-allowed" title={t('viewers.unavailableLink')}>
       {children}
     </span>
   )
@@ -468,7 +485,6 @@ function MarkdownContent({
   // receive new highlighting and font settings without reparsing the source.
   const renderedMarkdown = useMemo(() => (
     <ReactMarkdown
-      key={content}
       remarkPlugins={remarkPlugins}
       rehypePlugins={rehypePlugins}
       components={markdownComponents}

@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { BookOpen, Clock, RotateCcw } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
-import { ReadingProgress, epubReadingProgress } from '@/lib/epub-reading-progress'
+import { useRelativeTime } from '@/hooks/use-relative-time'
+import type { ReadingProgress } from '@/lib/epub-reading-progress'
 
 interface ResumeReadingDialogProps {
   isOpen: boolean
@@ -20,6 +21,7 @@ export default function ResumeReadingDialog({
   progress
 }: ResumeReadingDialogProps) {
   const { t } = useTranslation()
+  const formatRelativeTime = useRelativeTime()
 
   if (!isOpen || !progress) return null
 
@@ -27,7 +29,7 @@ export default function ResumeReadingDialog({
     // 点击背景不关闭，必须选择一个选项
   }
 
-  const lastReadTimeText = epubReadingProgress.formatLastReadTime(progress.lastReadAt)
+  const lastReadTimeText = formatRelativeTime(progress.lastReadAt)
 
   return (
     <div
@@ -65,7 +67,7 @@ export default function ResumeReadingDialog({
                 {progress.currentPage}
               </div>
               <div className="text-xs text-muted-foreground mt-1">
-                / {progress.totalPages} {t('epub.resumeReading.pages')}
+                / {progress.totalPages} {progress.totalPages === 1 ? t('epub.resumeReading.page') : t('epub.resumeReading.pages')}
               </div>
             </div>
 

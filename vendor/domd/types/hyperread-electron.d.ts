@@ -13,6 +13,8 @@ interface DomdElectronSaveResult {
 
 interface Window {
     domdElectron?: {
+        getLanguage(): "en" | "zh";
+        onLanguageChange(callback: () => void): () => void;
         getInitialDocument(): Promise<DomdElectronInitialDocument>;
         getDocumentBaseDir(): Promise<string | null>;
         readImage(path: string): Promise<string>;

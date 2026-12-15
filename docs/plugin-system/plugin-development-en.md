@@ -70,6 +70,9 @@ Installed plugins live in `~/.hyperread/plugins/{id}/`.
   "apiVersion": 1,
   "author": "Your Name",
   "description": "What this plugin does",
+  "locales": {
+    "zh": { "name": "我的插件", "description": "插件简介" }
+  },
   "main": "main.js",
   "styles": "styles.css",
   "minAppVersion": "5.0.0",
@@ -95,9 +98,16 @@ Installed plugins live in `~/.hyperread/plugins/{id}/`.
 | `main` | ✓ | Entry file path (relative to plugin directory) |
 | `author` | | Author name |
 | `description` | | Short description |
+| `locales` | | Optional names and descriptions by language code (`zh`, `en`). Each missing field falls back to its original value. |
 | `styles` | | Optional CSS file to inject |
 | `minAppVersion` | | Minimum HyperRead version required |
 | `settings` | | Declarative settings definitions |
+
+In a settings or sidebar panel, read `container.lang` inside `render(container)`. When the language changes, HyperRead cleans up and renders open panels that declare `titleLocales` again. Store drafts outside the panel DOM and return a cleanup function that removes listeners. Older panels stay mounted.
+
+Use `titleLocales` for sidebar panels and document actions, `tooltipLocales` for toolbar and status bar items, and `nameLocales` for commands. For example, `title: 'Bookmarks', titleLocales: { zh: '书签' }` displays “书签” in Chinese and keeps the original title for other languages.
+
+For dynamic text, read `document.documentElement.lang` at startup and subscribe to `api.on('language:change', handler)` to receive the new language code (`zh` or `en`).
 
 ---
 

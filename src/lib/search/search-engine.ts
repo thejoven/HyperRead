@@ -68,19 +68,28 @@ export function createSearchPattern(query: string, options: SearchOptions): RegE
   }
 }
 
-function getContext(line: string, matchStart: number, matchEnd: number, contextLength = 40) {
-  const before = line.substring(Math.max(0, matchStart - contextLength), matchStart)
-  const after = line.substring(matchEnd, Math.min(line.length, matchEnd + contextLength))
-
-  return {
-    before: before.length < matchStart ? '...' + before.substring(3) : before,
-    after: after.length < line.length - matchEnd ? after : after.substring(0, after.length - 3) + '...'
-  }
+function findLineEnd(content: string, start: number): number {
+  const newline = content.indexOf('\n', start)
+  return newline < 0 ? content.length : newline
 }
 
-const EMPTY_CONTEXT = { before: '', after: '' }
+function makeMatch(line: string, lineNumber: number, matchStart: number, matchEnd: number): SearchMatch {
+  let beforeContext = ''
+  let afterContext = ''
+  // Only long lines show the preview. Slice directly to its final bounds.
+  if (line.length > 100) {
+    const contextLength = 40
+    beforeContext = matchStart > contextLength
+      ? '...' + line.slice(matchStart - contextLength + 3, matchStart)
+      : line.slice(0, matchStart)
+    afterContext = line.length - matchEnd > contextLength
+      ? line.slice(matchEnd, matchEnd + contextLength)
+      : line.slice(matchEnd, -3) + '...'
+  }
+  return { lineNumber, lineContent: line, matchStart, matchEnd, beforeContext, afterContext }
+}
 
-/** Search through markdown content one line at a time. */
+/** Return line-local matches without splitting the entire document into strings. */
 export function searchInContent(
   content: string,
   query: string,
@@ -89,37 +98,40 @@ export function searchInContent(
   const startTime = performance.now()
   const pattern = createSearchPattern(query, options)
 
-  if (!pattern) {
+  if (!pattern || (!options.useRegex && query.includes('\n'))) {
     return { matches: [], searchTime: performance.now() - startTime }
   }
 
-  const lines = content.split('\n')
   const matches: SearchMatch[] = []
+  let match: RegExpExecArray | null
+  let lineStart = 0
 
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]
-    pattern.lastIndex = 0
-
-    let match: RegExpExecArray | null
-    while ((match = pattern.exec(line)) !== null) {
-      const matchStart = match.index
-      const matchEnd = match.index + match[0].length
-      // The preview only renders context for long lines. Avoid two substrings
-      // and an object allocation for every match in ordinary short lines.
-      const context = line.length > 100
-        ? getContext(line, matchStart, matchEnd)
-        : EMPTY_CONTEXT
-
-      matches.push({
-        lineNumber: index + 1,
-        lineContent: line,
-        matchStart,
-        matchEnd,
-        beforeContext: context.before,
-        afterContext: context.after,
-      })
-
-      if (match.index === pattern.lastIndex) pattern.lastIndex++
+  if (options.useRegex) {
+    // Anchors and lookarounds must still evaluate each line independently.
+    for (let lineNumber = 1; lineStart <= content.length; lineNumber++) {
+      const lineEnd = findLineEnd(content, lineStart)
+      const line = content.slice(lineStart, lineEnd)
+      while ((match = pattern.exec(line)) !== null) {
+        matches.push(makeMatch(line, lineNumber, match.index, pattern.lastIndex))
+        if (match.index === pattern.lastIndex) pattern.lastIndex++
+      }
+      lineStart = lineEnd + 1
+    }
+  } else {
+    // Literals cannot cross a newline. Only materialize lines with hits.
+    let lineNumber = 0
+    let lineEnd = -1
+    let line = ''
+    while ((match = pattern.exec(content)) !== null) {
+      if (match.index > lineEnd) {
+        do {
+          lineNumber++
+          lineStart = lineEnd + 1
+          lineEnd = findLineEnd(content, lineStart)
+        } while (match.index > lineEnd)
+        line = content.slice(lineStart, lineEnd)
+      }
+      matches.push(makeMatch(line, lineNumber, match.index - lineStart, pattern.lastIndex - lineStart))
     }
   }
 

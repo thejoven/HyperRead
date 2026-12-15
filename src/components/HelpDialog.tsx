@@ -407,10 +407,10 @@ export default function HelpDialog({ isOpen, onClose }: HelpDialogProps) {
     {
       title: t('help.shortcuts.groups.epub'),
       items: [
-        { keys: ['Left'], desc: t('help.shortcuts.list.prevPage') },
-        { keys: ['Right'], desc: t('help.shortcuts.list.nextPage') },
-        { keys: ['Space'], desc: t('help.shortcuts.list.nextPageSpace') },
-        { keys: ['Shift', 'Space'], desc: t('help.shortcuts.list.prevPageSpace') },
+        { keys: ['←'], desc: t('help.shortcuts.list.prevPage') },
+        { keys: ['→'], desc: t('help.shortcuts.list.nextPage') },
+        { keys: [t('shortcuts.space')], desc: t('help.shortcuts.list.nextPageSpace') },
+        { keys: ['Shift', t('shortcuts.space')], desc: t('help.shortcuts.list.prevPageSpace') },
         { keys: ['Home'], desc: t('help.shortcuts.list.firstPage') },
         { keys: ['End'], desc: t('help.shortcuts.list.lastPage') }
       ]
@@ -460,7 +460,12 @@ export default function HelpDialog({ isOpen, onClose }: HelpDialogProps) {
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-md macos-fade-in"
       onClick={handleBackdropClick}
     >
-      <Card className="flex h-[680px] w-[940px] max-w-[96vw] flex-col overflow-hidden border border-border/30 shadow-2xl glass-effect macos-scale-in">
+      <Card
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('help.title')}
+        className="flex h-[680px] w-[940px] max-w-[96vw] flex-col overflow-hidden border border-border/30 shadow-2xl glass-effect macos-scale-in"
+      >
         <div className="flex items-center justify-between border-b border-border/20 bg-muted/10 px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex size-8 flex-shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
@@ -477,6 +482,7 @@ export default function HelpDialog({ isOpen, onClose }: HelpDialogProps) {
             onClick={onClose}
             className="size-7 rounded-md p-0 hover:bg-muted/50"
             title={t('ui.buttons.close')}
+            aria-label={t('ui.buttons.close')}
           >
             <X className="size-4" />
           </Button>
@@ -492,7 +498,7 @@ export default function HelpDialog({ isOpen, onClose }: HelpDialogProps) {
                 <p className="macos-text mt-1 text-sm leading-5 text-foreground/80">{t('help.navDescription')}</p>
               </div>
 
-              <nav className="space-y-1">
+              <nav aria-label={t('help.navTitle')} className="space-y-1">
                 {sections.map((section) => {
                   const Icon = section.icon
                   const isActive = activeSection === section.id

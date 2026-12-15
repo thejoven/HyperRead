@@ -5,17 +5,6 @@ import { debounce, searchInContent } from '../src/lib/search/search-engine.ts'
 
 const options = { caseSensitive: false, useRegex: false, wholeWord: false }
 
-function simplify(result) {
-  return result.matches.map(match => ({
-    lineNumber: match.lineNumber,
-    lineContent: match.lineContent,
-    matchStart: match.matchStart,
-    matchEnd: match.matchEnd,
-    beforeContext: match.beforeContext,
-    afterContext: match.afterContext,
-  }))
-}
-
 test('plain search escapes regex characters and preserves line positions', () => {
   const result = searchInContent('a.c\nabc a.c A.C\nlast', 'a.c', options)
   assert.equal(result.matches.length, 3)
@@ -23,6 +12,16 @@ test('plain search escapes regex characters and preserves line positions', () =>
     [1, 0], [2, 4], [2, 8],
   ])
   assert.equal(result.matches[0].lineContent.slice(result.matches[0].matchStart, result.matches[0].matchEnd), 'a.c')
+})
+
+test('literal matches keep line-local UTF-16 offsets across empty lines and CRLF', () => {
+  const content = '\n😀cat cat\r\n\nmiss\nCat\n\ncat'
+  const { matches } = searchInContent(content, 'cat', { ...options, wholeWord: true })
+  assert.deepEqual(matches.map(m => [m.lineNumber, m.lineContent, m.matchStart, m.matchEnd]), [
+    [2, '😀cat cat\r', 2, 5], [2, '😀cat cat\r', 6, 9],
+    [5, 'Cat', 0, 3], [7, 'cat', 0, 3],
+  ])
+  assert.deepEqual(searchInContent(content, 'miss\nCat', options).matches, [])
 })
 
 test('case, whole-word and regex options retain existing semantics', () => {
@@ -40,6 +39,13 @@ test('invalid and zero-width regexes terminate safely', () => {
   ])
 })
 
+test('regex anchors include trailing empty lines and patterns cannot cross lines', () => {
+  const regex = { ...options, useRegex: true }
+  const content = 'a\n\nb\n'
+  assert.deepEqual(searchInContent(content, '^$', regex).matches.map(m => m.lineNumber), [2, 4])
+  assert.deepEqual(searchInContent(content, 'a\\s+b', regex).matches, [])
+})
+
 test('context generation remains compatible for short and long lines', () => {
   const longLine = `${'x'.repeat(80)}needle${'y'.repeat(80)}`
   const result = searchInContent(`short needle\n${longLine}`, 'needle', options)
@@ -47,7 +53,11 @@ test('context generation remains compatible for short and long lines', () => {
   assert.equal(result.matches[0].afterContext, '')
   assert.ok(result.matches[1].beforeContext.startsWith('...'))
   assert.equal(result.matches[1].afterContext, 'y'.repeat(40))
-  assert.deepEqual(simplify(searchInContent('no match', 'needle', options)), [])
+  const [first, last] = searchInContent(`needle${'a'.repeat(101)}needle!`, 'needle', options).matches
+  assert.equal(first.beforeContext, '')
+  assert.equal(last.beforeContext, '...' + 'a'.repeat(37))
+  assert.equal(last.afterContext, '...')
+  assert.deepEqual(searchInContent('no match', 'needle', options).matches, [])
 })
 
 test('debounce cancels pending work', async () => {
